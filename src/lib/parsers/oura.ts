@@ -251,6 +251,20 @@ function parseOuraActivityCsv(rows: CsvRow[]): OuraDailyActivity[] {
   }));
 }
 
+function createEmptyActivityEntry(date: string): ActivityData {
+  return {
+    date,
+    hrv: 0,
+    rhr: 0,
+    sleepHours: 0,
+    sleepScore: undefined,
+    sleepConsistency: undefined,
+    strain: undefined,
+    recovery: undefined,
+    steps: undefined,
+  };
+}
+
 /**
  * Convert Oura data to ActivityData format
  */
@@ -287,15 +301,17 @@ export function convertOuraToActivity(ouraData: OuraData): ActivityData[] {
   }
 
   // Add readiness scores (maps to recovery)
+  // Readiness can exist on days without a sleep record, so create an entry when needed.
   for (const readiness of ouraData.readiness) {
     const date = extractDate(readiness.day);
     if (!date) continue;
 
-    const existing = dataByDate.get(date);
     const readinessScore = optionalCsvNumber(readiness.score);
-    if (existing && readinessScore !== undefined) {
-      existing.recovery = readinessScore;
-    }
+    if (readinessScore === undefined) continue;
+
+    const existing = dataByDate.get(date) ?? createEmptyActivityEntry(date);
+    existing.recovery = readinessScore;
+    dataByDate.set(date, existing);
   }
 
   // Add sleep scores
@@ -303,11 +319,12 @@ export function convertOuraToActivity(ouraData: OuraData): ActivityData[] {
     const date = extractDate(sleepScore.day);
     if (!date) continue;
 
-    const existing = dataByDate.get(date);
     const dailySleepScore = optionalCsvNumber(sleepScore.score);
-    if (existing && dailySleepScore !== undefined) {
-      existing.sleepScore = dailySleepScore;
-    }
+    if (dailySleepScore === undefined) continue;
+
+    const existing = dataByDate.get(date) ?? createEmptyActivityEntry(date);
+    existing.sleepScore = dailySleepScore;
+    dataByDate.set(date, existing);
   }
 
   // Add activity data (steps)
@@ -315,11 +332,12 @@ export function convertOuraToActivity(ouraData: OuraData): ActivityData[] {
     const date = extractDate(activity.day);
     if (!date) continue;
 
-    const existing = dataByDate.get(date);
     const steps = optionalCsvNumber(activity.steps);
-    if (existing && steps !== undefined) {
-      existing.steps = steps;
-    }
+    if (steps === undefined) continue;
+
+    const existing = dataByDate.get(date) ?? createEmptyActivityEntry(date);
+    existing.steps = steps;
+    dataByDate.set(date, existing);
   }
 
   // Convert to array and sort
