@@ -9,6 +9,25 @@ import { parseXlsx } from '../parsers/xlsx';
 const require = createRequire(import.meta.url);
 
 describe('parseXlsx', () => {
+  it('reads a real XLSX produced by the archive-backed streaming writer', async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), 'vitals-streamed-xlsx-'));
+    try {
+      const filePath = path.join(directory, 'streamed.xlsx');
+      const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({ filename: filePath, useSharedStrings: true });
+      const sheet = workbook.addWorksheet('Streamed sheet');
+      sheet.addRow(['Name', 'Count', 'Enabled']).commit();
+      sheet.addRow(['synthetic row', 0, false]).commit();
+      sheet.commit();
+      await workbook.commit();
+      expect(await parseXlsx(filePath)).toEqual([{
+        name: 'Streamed sheet',
+        data: [{ Name: 'synthetic row', Count: 0, Enabled: false }],
+      }]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   it('keeps legacy archive wildcard selection compatible and excludes other files', async () => {
     const directory = await mkdtemp(path.join(os.tmpdir(), 'vitals-glob-test-'));
 
