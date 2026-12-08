@@ -86,7 +86,7 @@ export function getRegionHealthData(
     // Body fat percentage
     if (bodyComp.bodyFatPercent !== undefined) {
       const bf = bodyComp.bodyFatPercent;
-      const status = bf > 25 ? 'warning' : bf > 30 ? 'critical' : 'good';
+      const status = bf > 30 ? 'critical' : bf > 25 ? 'warning' : 'good';
       metrics.push({ name: 'Body Fat', value: `${bf.toFixed(1)}%`, status });
     }
   }
@@ -115,7 +115,7 @@ export function getRegionHealthData(
   if (area === 'head') {
     if (biomarkers.glucose !== undefined) {
       const gluc = biomarkers.glucose;
-      const status = gluc > 100 ? 'warning' : gluc > 126 ? 'critical' : 'good';
+      const status = gluc > 126 ? 'critical' : gluc > 100 ? 'warning' : 'good';
       metrics.push({ name: 'Glucose', value: `${gluc} mg/dL`, status });
     }
   }
