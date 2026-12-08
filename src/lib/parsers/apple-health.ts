@@ -190,6 +190,20 @@ export function parseAppleHealthExport(folderPath: string): AppleHealthData {
   return result;
 }
 
+const ASLEEP_ANALYSIS_VALUES = new Set([
+  // HealthKit HKCategoryValueSleepAnalysis: 0 = InBed, 1 = Asleep, 2 = Awake,
+  // 3 = AsleepCore, 4 = AsleepDeep, 5 = AsleepREM (iOS 16+).
+  '1',
+  '3',
+  '4',
+  '5',
+  'HKCategoryValueSleepAnalysisAsleep',
+  'HKCategoryValueSleepAnalysisAsleepCore',
+  'HKCategoryValueSleepAnalysisAsleepDeep',
+  'HKCategoryValueSleepAnalysisAsleepREM',
+  'HKCategoryValueSleepAnalysisAsleepUnspecified',
+]);
+
 function processRecord(record: AppleHealthRecord, dailyData: Map<string, DailyAppleHealthData>): void {
   const type = record['@_type'];
   const date = extractDate(record['@_startDate']);
@@ -226,8 +240,7 @@ function processRecord(record: AppleHealthRecord, dailyData: Map<string, DailyAp
 
     case 'HKCategoryTypeIdentifierSleepAnalysis':
       // Sleep records have start and end times
-      // Value 1 = InBed, 2 = Asleep, 3 = Awake
-      if (record['@_value'] === '2' || record['@_value'] === 'HKCategoryValueSleepAnalysisAsleep') {
+      if (ASLEEP_ANALYSIS_VALUES.has(record['@_value'] ?? '')) {
         const start = new Date(record['@_startDate']);
         const end = new Date(record['@_endDate']);
         const durationMin = (end.getTime() - start.getTime()) / (1000 * 60);
