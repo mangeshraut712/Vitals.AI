@@ -1,0 +1,125 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { convertFitbitToActivity, isFitbitFolder, parseFitbitExport } from '../fitbit';
+
+let dir: string;
+
+function writeJson(rel: string, value: unknown): void {
+  const file = path.join(dir, rel);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(value));
+}
+
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fitbit-'));
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+});
+
+afterEach(() => {
+  fs.rmSync(dir, { recursive: true, force: true });
+  vi.restoreAllMocks();
+});
+
+function sleep(dateOfSleep: string, minutesAsleep: number, mainSleep = true) {
+  return {
+    dateOfSleep,
+    startTime: dateOfSleep + 'T23:00:00.000',
+    endTime: dateOfSleep + 'T07:00:00.000',
+    duration: 0,
+    minutesAsleep,
+    minutesAwake: 30,
+    minutesToFallAsleep: 0,
+    timeInBed: minutesAsleep + 30,
+    efficiency: 91,
+    mainSleep,
+  };
+}
+
+describe('parseFitbitExport', () => {
+  it('returns empty data for a missing folder', () => {
+    expect(parseFitbitExport(path.join(dir, 'missing')).sleeps).toEqual([]);
+  });
+
+  it('reads Takeout files from nested folders and skips exercise files', () => {
+    writeJson('Global Export Data/sleep-2024-01-14.json', [sleep('2024-01-14', 420)]);
+    writeJson('Global Export Data/resting_heart_rate-2024-01-01.json', [
+      { dateTime: '01/14/24 00:00:00', value: { date: '01/14/24', value: 58.4, error: 6.8 } },
+    ]);
+    writeJson('Global Export Data/steps-2024-01-15.json', [
+      { dateTime: '01/15/24 08:00:00', value: '1200' },
+      { dateTime: '01/15/24 08:01:00', value: '30' },
+    ]);
+    writeJson('Global Export Data/exercise-0.json', [{ dateTime: '01/15/24 08:00:00' }]);
+    writeJson('Global Export Data/broken-steps.json', 'not json');
+
+    const data = parseFitbitExport(dir);
+
+    expect(data.sleeps).toHaveLength(1);
+    expect(data.restingHeartRates).toHaveLength(1);
+    expect(data.steps).toHaveLength(2);
+    expect(data.activities).toEqual([]);
+    expect(data.dateRange).toEqual({ start: '2024-01-14', end: '2024-01-15' });
+  });
+});
+
+describe('convertFitbitToActivity', () => {
+  it('merges main sleep, resting HR, HRV and summed steps per day', () => {
+    const rows = convertFitbitToActivity({
+      sleeps: [sleep('2024-01-14', 425), sleep('2024-01-14', 60, false)],
+      restingHeartRates: [{ dateTime: '01/14/24 00:00:00', value: { value: 58, date: '01/14/24' } }],
+      hrvRecords: [
+        { dateTime: '2024-01-14T00:00:00', value: { dailyRmssd: 41.6, deepRmssd: 50 } },
+        { dateTime: '2024-01-20T00:00:00', value: { dailyRmssd: 30, deepRmssd: 0 } },
+      ],
+      steps: [
+        { dateTime: '01/15/24 08:00:00', value: '1200' },
+        { dateTime: '01/15/24 08:01:00', value: 30 },
+        { dateTime: '01/14/2024', value: 'n/a' },
+      ],
+      activities: [],
+      dateRange: { start: null, end: null },
+    });
+
+    expect(rows).toEqual([
+      expect.objectContaining({ date: '2024-01-14', sleepHours: 7.1, sleepScore: 91, rhr: 58, hrv: 42, steps: 0 }),
+      expect.objectContaining({ date: '2024-01-15', hrv: 0, rhr: 0, sleepHours: 0, steps: 1230 }),
+    ]);
+  });
+
+  it('falls back to deep RMSSD when the daily value is missing', () => {
+    const [row] = convertFitbitToActivity({
+      sleeps: [sleep('2024-02-01', 360)],
+      restingHeartRates: [],
+      hrvRecords: [{ dateTime: '2024-02-01', value: { dailyRmssd: 0, deepRmssd: 47.4 } }],
+      steps: [],
+      activities: [],
+      dateRange: { start: null, end: null },
+    });
+    expect(row.hrv).toBe(47);
+  });
+});
+
+describe('isFitbitFolder', () => {
+  it('detects Fitbit files at the top level or one folder down', () => {
+    fs.writeFileSync(path.join(dir, 'steps-2024-01-01.json'), '[]');
+    expect(isFitbitFolder(dir)).toBe(true);
+
+    const nested = fs.mkdtempSync(path.join(os.tmpdir(), 'fitbit-nested-'));
+    try {
+      fs.mkdirSync(path.join(nested, 'Physical Activity'));
+      fs.writeFileSync(path.join(nested, 'Physical Activity', 'heart_rate-2024-01-01.json'), '[]');
+      expect(isFitbitFolder(nested)).toBe(true);
+    } finally {
+      fs.rmSync(nested, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects unrelated folders and missing paths', () => {
+    fs.writeFileSync(path.join(dir, 'notes.json'), '[]');
+    expect(isFitbitFolder(dir)).toBe(false);
+    expect(isFitbitFolder(path.join(dir, 'missing'))).toBe(false);
+  });
+});
