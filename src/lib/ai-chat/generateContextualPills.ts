@@ -69,14 +69,14 @@ export function generateContextualPills(biomarkers: ExtractedBiomarkers): Contex
   // Sort problem markers by priority
   const sortedProblems = problemMarkers.sort((a, b) => {
     // Fixed priority markers come first
-    const aFixed = FIXED_PRIORITY.includes(a.key.toLowerCase());
-    const bFixed = FIXED_PRIORITY.includes(b.key.toLowerCase());
+    const aFixed = FIXED_PRIORITY.includes(a.key);
+    const bFixed = FIXED_PRIORITY.includes(b.key);
     if (aFixed && !bFixed) return -1;
     if (!aFixed && bFixed) return 1;
 
     // Then priority markers
-    const aPriority = PRIORITY_MARKERS.includes(a.key.toLowerCase());
-    const bPriority = PRIORITY_MARKERS.includes(b.key.toLowerCase());
+    const aPriority = PRIORITY_MARKERS.includes(a.key);
+    const bPriority = PRIORITY_MARKERS.includes(b.key);
     if (aPriority && !bPriority) return -1;
     if (!aPriority && bPriority) return 1;
 
