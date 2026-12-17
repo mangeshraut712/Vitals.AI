@@ -3,16 +3,33 @@ import path from 'path';
 import Papa from 'papaparse';
 
 export interface CsvRow {
-  [key: string]: string | number | undefined;
+  [key: string]: string | number | boolean | null | undefined;
+}
+
+const NUMBER_PATTERN = /^\s*-?(\d+\.?|\.\d+|\d+\.\d+)([eE][-+]?\d+)?\s*$/;
+
+/**
+ * Same typing as Papa's dynamicTyping (numbers, booleans, empty cells as
+ * null) but timestamps stay strings. Papa turns ISO times such as
+ * "2024-01-14T23:10:00Z" into Date objects, which the parsers then stringify
+ * into "Sun Jan 14 2024 ..." and can no longer read a date from.
+ */
+function typeCell(value: string): string | number | boolean | null {
+  if (value === 'true' || value === 'TRUE') return true;
+  if (value === 'false' || value === 'FALSE') return false;
+  if (NUMBER_PATTERN.test(value)) {
+    const num = parseFloat(value);
+    if (num > -Number.MAX_SAFE_INTEGER - 1 && num < Number.MAX_SAFE_INTEGER + 1) return num;
+  }
+  return value === '' ? null : value;
 }
 
 export function parseCsv(filePath: string): CsvRow[] {
   try {
     const content = fs.readFileSync(filePath, 'utf-8');
-    const result = Papa.parse<CsvRow>(content, {
+    const result = Papa.parse<Record<string, string | undefined>>(content, {
       header: true,
       skipEmptyLines: true,
-      dynamicTyping: true,
     });
 
     // Filter out benign errors like "TooFewFields" which often occur on trailing newlines
@@ -33,7 +50,13 @@ export function parseCsv(filePath: string): CsvRow[] {
       );
     }
 
-    return result.data;
+    return result.data.map((row) => {
+      const typed: CsvRow = {};
+      for (const [key, value] of Object.entries(row)) {
+        typed[key] = typeof value === 'string' ? typeCell(value) : value;
+      }
+      return typed;
+    });
   } catch (error) {
     console.error('[Vitals.AI] Error reading CSV file:', filePath, error);
     return [];
