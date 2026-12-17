@@ -188,6 +188,21 @@ function categorizeStatus(status: BiomarkerStatus): 'optimal' | 'normal' | 'bord
   return 'outOfRange';
 }
 
+/**
+ * "50-70 ng/mL" for a two-sided range, "<70 mg/dL" or ">60 mg/dL" for a
+ * one-sided one, so the direction of the target is not lost.
+ */
+function formatTargetRange(range: { min?: number; max?: number } | undefined, unit: string): string | undefined {
+  if (!range) return undefined;
+  const { min, max } = range;
+  let text: string;
+  if (min !== undefined && max !== undefined) text = `${min}-${max}`;
+  else if (max !== undefined) text = `<${max}`;
+  else if (min !== undefined) text = `>${min}`;
+  else return undefined;
+  return `${text} ${unit}`.trim();
+}
+
 export function generateGoals(
   biomarkers: ExtractedBiomarkers,
   phenoAge: PhenoAgeResult | null,
@@ -207,9 +222,7 @@ export function generateGoals(
     if (category === 'optimal' || category === 'normal') continue;
 
     const ref = BIOMARKER_REFERENCES[template.biomarkerKey];
-    const targetRange = ref?.optimal
-      ? `${ref.optimal.min ?? ''}${ref.optimal.min && ref.optimal.max ? '-' : ''}${ref.optimal.max ?? ''} ${ref.unit}`
-      : undefined;
+    const targetRange = formatTargetRange(ref?.optimal, ref?.unit ?? '');
 
     goals.push({
       id: `goal-${template.biomarkerKey}`,
