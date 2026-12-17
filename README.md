@@ -9,6 +9,10 @@ Privacy-first health analytics dashboard with a tool-calling health agent.
 [![CI](https://github.com/mangeshraut712/Vitals.AI/actions/workflows/ci.yml/badge.svg)](https://github.com/mangeshraut712/Vitals.AI/actions/workflows/ci.yml)
 [![GitHub Pages](https://github.com/mangeshraut712/Vitals.AI/actions/workflows/pages.yml/badge.svg)](https://github.com/mangeshraut712/Vitals.AI/actions/workflows/pages.yml)
 
+Start with the sample week and follow a metric to its data source. Keep personal records in your local installation.
+
+[Architecture](docs/ARCHITECTURE.md) · [Biomarker reference](docs/BIOMARKER_REFERENCE.md) · [Sample data](data) · [All guides](docs/README.md)
+
 ## Screenshots
 
 Unframed capture of the [live demo](https://mangeshraut712.github.io/Vitals.AI/) home page, taken with headless Chromium on 22 October 2026:
