@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import type { ActivityData } from '@/lib/store/health-data';
-import { parseCsv, CsvRow } from './csv';
+import { parseCsvText, CsvRow } from './csv';
 
 /**
  * Samsung Health Data Parser
@@ -111,6 +111,30 @@ function extractDate(dateStr: string): string {
 }
 
 // ===== CSV Parsers =====
+
+/**
+ * Samsung's "Download personal data" CSVs start with a metadata line such as
+ * "com.samsung.shealth.sleep,6302001,4" before the real header, and many
+ * columns are namespaced ("com.samsung.health.heart_rate.start_time").
+ * Drop the metadata line and keep only the last segment of namespaced names.
+ */
+export function parseSamsungCsv(filePath: string): CsvRow[] {
+    let content = fs.readFileSync(filePath, 'utf-8').replace(/^\uFEFF/, '');
+    const firstBreak = content.indexOf('\n');
+    // The metadata line is "<data type>,<version>,<count>"; a real header never ends in two numbers.
+    if (firstBreak !== -1 && /^com\.samsung\.[\w.]+,\d+,\d+\s*$/i.test(content.slice(0, firstBreak))) {
+        content = content.slice(firstBreak + 1);
+    }
+
+    return parseCsvText(content, path.basename(filePath)).map((row) => {
+        const normalized: CsvRow = {};
+        for (const [key, value] of Object.entries(row)) {
+            const name = /^com\.samsung\./i.test(key) ? key.slice(key.lastIndexOf('.') + 1) : key;
+            if (normalized[name] === undefined || normalized[name] === null) normalized[name] = value;
+        }
+        return normalized;
+    });
+}
 
 function parseSleepRecords(rows: CsvRow[]): SamsungSleepRecord[] {
     return rows.map((row) => ({
@@ -233,7 +257,7 @@ export function parseSamsungExport(folderPath: string): SamsungData {
             const lowerFile = entry.name.toLowerCase();
 
             try {
-                const rows = parseCsv(entryPath);
+                const rows = parseSamsungCsv(entryPath);
 
                 if (lowerFile.includes('sleep')) {
                     result.sleepRecords.push(...parseSleepRecords(rows));

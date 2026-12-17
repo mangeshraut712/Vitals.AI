@@ -26,39 +26,46 @@ function typeCell(value: string): string | number | boolean | null {
 
 export function parseCsv(filePath: string): CsvRow[] {
   try {
-    const content = fs.readFileSync(filePath, 'utf-8');
-    const result = Papa.parse<Record<string, string | undefined>>(content, {
-      header: true,
-      skipEmptyLines: true,
-    });
-
-    // Filter out benign errors like "TooFewFields" which often occur on trailing newlines
-    const meaningfulErrors = result.errors.filter((err) => err.code !== 'TooFewFields');
-
-    if (meaningfulErrors.length > 0) {
-      const preview = meaningfulErrors
-        .slice(0, 5)
-        .map((err) => {
-          const row = typeof err.row === 'number' ? `row ${err.row}` : 'row ?';
-          return `${row}: ${err.code}`;
-        })
-        .join(', ');
-
-      console.warn(
-        `[Vitals.AI] CSV parsing warnings in ${path.basename(filePath)}: ` +
-        `${meaningfulErrors.length} total (${preview}${meaningfulErrors.length > 5 ? ', ...' : ''})`
-      );
-    }
-
-    return result.data.map((row) => {
-      const typed: CsvRow = {};
-      for (const [key, value] of Object.entries(row)) {
-        typed[key] = typeof value === 'string' ? typeCell(value) : value;
-      }
-      return typed;
-    });
+    return parseCsvText(fs.readFileSync(filePath, 'utf-8'), path.basename(filePath));
   } catch (error) {
     console.error('[Vitals.AI] Error reading CSV file:', filePath, error);
     return [];
   }
+}
+
+/**
+ * Parse CSV text that has already been read, for exports that need a
+ * preamble removed first. `label` names the source in warnings.
+ */
+export function parseCsvText(content: string, label: string): CsvRow[] {
+  const result = Papa.parse<Record<string, string | undefined>>(content, {
+    header: true,
+    skipEmptyLines: true,
+  });
+
+  // Filter out benign errors like "TooFewFields" which often occur on trailing newlines
+  const meaningfulErrors = result.errors.filter((err) => err.code !== 'TooFewFields');
+
+  if (meaningfulErrors.length > 0) {
+    const preview = meaningfulErrors
+      .slice(0, 5)
+      .map((err) => {
+        const row = typeof err.row === 'number' ? `row ${err.row}` : 'row ?';
+        return `${row}: ${err.code}`;
+      })
+      .join(', ');
+
+    console.warn(
+      `[Vitals.AI] CSV parsing warnings in ${label}: ` +
+      `${meaningfulErrors.length} total (${preview}${meaningfulErrors.length > 5 ? ', ...' : ''})`
+    );
+  }
+
+  return result.data.map((row) => {
+    const typed: CsvRow = {};
+    for (const [key, value] of Object.entries(row)) {
+      typed[key] = typeof value === 'string' ? typeCell(value) : value;
+    }
+    return typed;
+  });
 }
