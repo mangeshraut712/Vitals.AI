@@ -314,7 +314,7 @@ export function isWhoopFolder(folderPath: string): boolean {
   }
 
   const files = fs.readdirSync(folderPath);
-  const csvFiles = files.filter((f) => f.endsWith('.csv'));
+  const csvFiles = files.filter((f) => f.toLowerCase().endsWith('.csv'));
 
   // Check for characteristic Whoop files
   const hasPhysiological = csvFiles.some((f) => f.toLowerCase().includes('physiological'));
