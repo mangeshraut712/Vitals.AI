@@ -1,3 +1,4 @@
+import { SampleWeek } from '@/components/dashboard/SampleWeek';
 import { isGitHubPagesExport } from '@/lib/runtime/paths';
 import Link from 'next/link';
 import { TopNav } from '@/components/layout/TopNav';
@@ -315,18 +316,20 @@ export default async function HomePage(): Promise<React.JSX.Element> {
       <>
         <TopNav />
         <main className="mx-auto max-w-6xl px-6 pt-32 pb-16">
-          <header className="border-b border-border pb-10 mb-6">
-            <p className="font-mono text-sm uppercase tracking-widest text-teal-800 dark:text-teal-200">
-              Vitals.AI / Public preview
-            </p>
-            <h1 className="text-5xl sm:text-7xl tracking-tight font-medium my-6">Health overview</h1>
-            <p className="max-w-xl text-lg text-muted-foreground">
-              Explore the record views below. This static site has no connected health records.
-              Scores and trends require data in a local installation.
-            </p>
-            <Link href="/tools/guides" className="inline-block mt-6 underline underline-offset-4">
-              Read the setup guides →
-            </Link>
+          <header className="grid lg:grid-cols-2 items-center gap-10 border-b border-border pb-10 mb-6">
+            <div>
+              <p className="font-mono text-sm uppercase tracking-widest text-teal-800 dark:text-teal-200">
+                Vitals.AI / Public preview
+              </p>
+              <h1 className="text-5xl sm:text-7xl tracking-tight font-medium my-6">Health overview</h1>
+              <p className="max-w-xl text-lg text-muted-foreground">
+                Explore a sample week of activity. To see your own records, connect a data source in a local installation.
+              </p>
+              <Link href="/tools/guides" className="inline-block mt-6 underline underline-offset-4">
+                Read the setup guides →
+              </Link>
+            </div>
+            <SampleWeek />
           </header>
           <nav aria-label="Health records" className="grid md:grid-cols-3 gap-4">
             {[
