@@ -233,7 +233,7 @@ export function parseWithingsExport(folderPath: string): WithingsData {
     }
 
     // Merge steps/calories into activity records
-    if (stepsByDate.size > 0) {
+    if (stepsByDate.size > 0 || caloriesByDate.size > 0) {
         const dateSet = new Set([...stepsByDate.keys(), ...caloriesByDate.keys()]);
         const existingDates = new Set(result.activityRecords.map((r) => r.date));
         for (const date of dateSet) {
