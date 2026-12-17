@@ -84,8 +84,8 @@ function extractDate(dateStr: string): string {
   const isoMatch = dateStr.match(/^(\d{4}-\d{2}-\d{2})/);
   if (isoMatch) return isoMatch[1];
 
-  // US format MM/DD/YY or MM/DD/YYYY
-  const usMatch = dateStr.match(/^(\d{2})\/(\d{2})\/(\d{2,4})$/);
+  // US format MM/DD/YY or MM/DD/YYYY, optionally followed by a time (Takeout)
+  const usMatch = dateStr.match(/^(\d{2})\/(\d{2})\/(\d{2,4})(?:\s|$)/);
   if (usMatch) {
     const year = usMatch[3].length === 2 ? `20${usMatch[3]}` : usMatch[3];
     return `${year}-${usMatch[1]}-${usMatch[2]}`;
