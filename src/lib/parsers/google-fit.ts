@@ -90,6 +90,11 @@ function extractDate(dateStr: string): string {
 
 // ===== CSV Parsers =====
 
+/** Takeout's per-day totals: "Daily activity metrics.csv". */
+function isDailyMetricsFile(lowerName: string): boolean {
+    return lowerName.replace(/[\s_]+/g, ' ').includes('daily activity metrics');
+}
+
 function parseActivities(rows: CsvRow[]): GoogleFitActivity[] {
     return rows.map((row) => ({
         date: extractDate(String(row['Start time'] ?? row['start_time'] ?? '')),
@@ -187,7 +192,11 @@ export function parseGoogleFitExport(folderPath: string): GoogleFitData {
             try {
                 const rows = parseCsv(entryPath);
 
-                if (lowerFile.includes('daily_activity_summary') || lowerFile.includes('daily_summary')) {
+                if (
+                    lowerFile.includes('daily_activity_summary') ||
+                    lowerFile.includes('daily_summary') ||
+                    isDailyMetricsFile(lowerFile)
+                ) {
                     result.dailySummaries.push(...parseDailySummaries(rows));
                 } else if (lowerFile.includes('sleep')) {
                     result.sleepRecords.push(...parseSleepRecords(rows));
@@ -300,6 +309,7 @@ export function isGoogleFitFolder(folderPath: string): boolean {
                 lowerName.includes('googlefit') ||
                 lowerName === 'takeout' ||
                 lowerName.includes('daily_activity_summary') ||
+                isDailyMetricsFile(lowerName) ||
                 lowerName.includes('heart_rate_bpm')
             ) {
                 return true;
