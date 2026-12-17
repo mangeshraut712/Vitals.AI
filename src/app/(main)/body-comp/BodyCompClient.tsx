@@ -101,35 +101,40 @@ const CHART_COLORS = {
 const PERIOD_OPTIONS = ['Week', 'Month', 'Quarter', 'Semester', 'Year', 'All'] as const;
 
 function getPeriodRangeLabel(scanDate: string | undefined, period: (typeof PERIOD_OPTIONS)[number]): string {
-  const end = scanDate ? new Date(scanDate) : new Date();
+  // The public static export has no scan. A clock-based fallback would
+  // render a different date after hydration or in another time zone.
+  if (!scanDate) return 'No scan date available';
+  const end = new Date(scanDate);
+  if (Number.isNaN(end.getTime())) return 'No scan date available';
   const start = new Date(end);
 
   switch (period) {
     case 'Week':
-      start.setDate(end.getDate() - 7);
+      start.setUTCDate(end.getUTCDate() - 7);
       break;
     case 'Month':
-      start.setMonth(end.getMonth() - 1);
+      start.setUTCMonth(end.getUTCMonth() - 1);
       break;
     case 'Quarter':
-      start.setMonth(end.getMonth() - 3);
+      start.setUTCMonth(end.getUTCMonth() - 3);
       break;
     case 'Semester':
-      start.setMonth(end.getMonth() - 6);
+      start.setUTCMonth(end.getUTCMonth() - 6);
       break;
     case 'Year':
-      start.setFullYear(end.getFullYear() - 1);
+      start.setUTCFullYear(end.getUTCFullYear() - 1);
       break;
     case 'All':
-      start.setFullYear(end.getFullYear() - 5);
+      start.setUTCFullYear(end.getUTCFullYear() - 5);
       break;
     default:
-      start.setMonth(end.getMonth() - 1);
+      start.setUTCMonth(end.getUTCMonth() - 1);
       break;
   }
 
   const format = (value: Date): string =>
     value.toLocaleDateString('en-US', {
+      timeZone: 'UTC',
       month: 'short',
       day: 'numeric',
       year: 'numeric',

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import AddDeviceModal from '@/components/future/AddDeviceModal';
@@ -588,7 +589,7 @@ export default function DeviceHubClient() {
                         <p className="text-sm font-medium text-white/80">Missing your device?</p>
                         <p className="text-xs text-white/50 mt-0.5">
                             Most devices that export to CSV, JSON, or XML are compatible. Check the{' '}
-                            <a href="/data-sources" className="text-blue-400 hover:underline">Data Sources</a>{' '}
+                            <Link href="/data-sources" className="text-blue-400 hover:underline">Data Sources</Link>{' '}
                             page to manually upload files, or{' '}
                             <a href="https://github.com/mangeshraut712/Vitals.AI/issues" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">
                                 open an issue

@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { readCache, type CachedBiomarker } from '@/lib/cache/biomarker-cache';
 import { BIOMARKER_REFERENCES, getBiomarkerStatus } from '@/lib/biomarkers';
 import { BiomarkersClient, type BiomarkerData } from './BiomarkersClient';
@@ -156,12 +157,12 @@ export default function BiomarkersPage(): React.JSX.Element {
           <p className="text-muted-foreground mb-4">
             Add a lab results PDF to the /data folder, then sync your data.
           </p>
-          <a
+          <Link
             href="/data-sources"
             className="inline-flex items-center gap-2 px-4 py-2 vitals-gradient-bg text-white rounded-xl hover:opacity-90 transition-opacity font-medium"
           >
             Go to Data Sources
-          </a>
+          </Link>
         </div>
       )}
     </div>
