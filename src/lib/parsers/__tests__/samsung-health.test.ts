@@ -34,6 +34,11 @@ describe('parseSamsungCsv', () => {
     expect(parseSamsungCsv(file)).toEqual([{ source: 0, start_time: '2024-01-14 08:00:00.000', heart_rate: 61, min: 55, '': null }]);
   });
 
+  it('keeps a real header whose first column is namespaced', () => {
+    const file = write('sleep-no-preamble.csv', ['com.samsung.health.sleep.comment,start_time,duration', 'ok,2024-01-14 23:00:00,420']);
+    expect(parseSamsungCsv(file)).toEqual([{ comment: 'ok', start_time: '2024-01-14 23:00:00', duration: 420 }]);
+  });
+
   it('reads plain CSVs without a metadata line unchanged', () => {
     const file = write('sleep.csv', ['start_time,duration', '2024-01-14 23:00:00,420']);
     expect(parseSamsungCsv(file)).toEqual([{ start_time: '2024-01-14 23:00:00', duration: 420 }]);

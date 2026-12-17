@@ -121,7 +121,8 @@ function extractDate(dateStr: string): string {
 export function parseSamsungCsv(filePath: string): CsvRow[] {
     let content = fs.readFileSync(filePath, 'utf-8').replace(/^\uFEFF/, '');
     const firstBreak = content.indexOf('\n');
-    if (firstBreak !== -1 && /^com\.samsung\./i.test(content) && content.slice(firstBreak + 1).trim()) {
+    // The metadata line is "<data type>,<version>,<count>"; a real header never ends in two numbers.
+    if (firstBreak !== -1 && /^com\.samsung\.[\w.]+,\d+,\d+\s*$/i.test(content.slice(0, firstBreak))) {
         content = content.slice(firstBreak + 1);
     }
 
