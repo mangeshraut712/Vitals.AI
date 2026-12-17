@@ -126,9 +126,6 @@ export function getSleepConsistencyDetails(activityData: ActivityData[]): {
   const squaredDiffs = sleepHours.map((v) => Math.pow(v - avgSleepHours, 2));
   const variance = squaredDiffs.reduce((sum, v) => sum + v, 0) / sleepHours.length;
 
-  // Consistency based on standard deviation
-  // Low variance = high consistency
-  const stdDev = Math.sqrt(variance);
   const tolerance = 0.5; // 30 minutes
 
   const consistentNights = sleepHours.filter(
@@ -140,7 +137,7 @@ export function getSleepConsistencyDetails(activityData: ActivityData[]): {
   return {
     consistency,
     avgSleepHours: Math.round(avgSleepHours * 10) / 10,
-    variance: Math.round(stdDev * 100) / 100,
+    variance: Math.round(variance * 100) / 100,
   };
 }
 
