@@ -139,7 +139,9 @@ export default async function DashboardPage(): Promise<React.JSX.Element> {
               <p className="text-muted-foreground mt-1">Your health at a glance</p>
             </div>
             <div className="flex items-center gap-3">
-              <SyncButton />
+              {isGitHubPagesExport() ? (
+                <Link href="/tools/guides" className="underline underline-offset-4">Setup guides</Link>
+              ) : <SyncButton />}
             </div>
           </div>
           {/* Data Freshness Bar */}
@@ -183,15 +185,28 @@ export default async function DashboardPage(): Promise<React.JSX.Element> {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Stats Grid - Takes up more space now */}
           <div className="lg:col-span-7 space-y-8">
-            <StatsGrid
-              stats={stats}
-              biomarkerCounts={getBiomarkerCountsFromCache()}
-              topMarkers={topMarkers}
-            />
-            <div className="bg-card border border-border rounded-xl p-6 shadow-sm">
-              <h3 className="text-lg font-semibold mb-4">Recent Events</h3>
-              <HealthEventFeed events={events} />
-            </div>
+            {isGitHubPagesExport() ? (
+              <section className="vitals-card p-6">
+                <h2 className="text-xl font-semibold">Explore the sample day</h2>
+                <p className="my-4 text-muted-foreground">
+                  The body model and monitor use illustrative values. Your local installation
+                  shows trends and recent events here once you connect a data source.
+                </p>
+                <Link href="/vitals" className="underline underline-offset-4">Open sample readings →</Link>
+              </section>
+            ) : (
+              <>
+                <StatsGrid
+                  stats={stats}
+                  biomarkerCounts={getBiomarkerCountsFromCache()}
+                  topMarkers={topMarkers}
+                />
+                <div className="bg-card border border-border rounded-xl p-6 shadow-sm">
+                  <h3 className="text-lg font-semibold mb-4">Recent Events</h3>
+                  <HealthEventFeed events={events} />
+                </div>
+              </>
+            )}
           </div>
 
           {/* Digital Twin - Side panel */}

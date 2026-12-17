@@ -485,7 +485,7 @@ export default function DeviceHubClient() {
                     </div>
 
                     {/* Stats row */}
-                    <div className="flex items-center gap-6 mt-4">
+                    <div className="flex flex-wrap items-center gap-4 mt-4">
                         <div className="flex items-center gap-2">
                             <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                             <span className="text-sm text-white/60">{supportedCount} devices supported</span>

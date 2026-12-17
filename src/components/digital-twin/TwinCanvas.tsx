@@ -2,6 +2,7 @@
 
 import { Suspense } from 'react';
 import { Canvas } from '@react-three/fiber';
+import { isGitHubPagesExport } from '@/lib/runtime/paths';
 import { OrbitControls, ContactShadows, Environment, Float } from '@react-three/drei';
 import { EffectComposer, Bloom, Vignette, Noise } from '@react-three/postprocessing';
 import type { ReactNode } from 'react';
@@ -35,7 +36,7 @@ function Lighting(): React.JSX.Element {
 
       <pointLight position={[0, 2.4, -3]} intensity={0.28} color="#96a6be" />
       <ambientLight intensity={0.3} color="#d6deeb" />
-      <Environment preset="studio" />
+      {!isGitHubPagesExport() && <Environment preset="studio" />}
     </>
   );
 }
