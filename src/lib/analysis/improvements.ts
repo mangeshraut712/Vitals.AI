@@ -53,13 +53,13 @@ function getTargetValue(key: string): string {
 
   const { min, max } = ref.optimal;
   if (min !== undefined && max !== undefined) {
-    return `${min}-${max} ${ref.unit}`;
+    return `${min}-${max} ${ref.unit}`.trim();
   }
   if (max !== undefined) {
-    return `<${max} ${ref.unit}`;
+    return `<${max} ${ref.unit}`.trim();
   }
   if (min !== undefined) {
-    return `>${min} ${ref.unit}`;
+    return `>${min} ${ref.unit}`.trim();
   }
   return 'Consult reference';
 }
