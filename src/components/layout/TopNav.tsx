@@ -1,5 +1,6 @@
 'use client';
 
+import { withBasePath } from '@/lib/runtime/paths';
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -348,7 +349,7 @@ export function TopNav(): React.JSX.Element {
             <Link href="/" className="flex items-center gap-2 pl-2 pr-3">
               <div className="w-8 h-8 rounded-xl overflow-hidden shadow-sm">
                 <Image
-                  src="/icons/vitals-logo.png"
+                  src={withBasePath('/icons/vitals-logo.png')}
                   alt="Vitals.AI Logo"
                   width={32}
                   height={32}

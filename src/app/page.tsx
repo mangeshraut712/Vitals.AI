@@ -1,3 +1,4 @@
+import { isGitHubPagesExport } from '@/lib/runtime/paths';
 import Link from 'next/link';
 import { TopNav } from '@/components/layout/TopNav';
 import { HealthDataStore, type ActivityData } from '@/lib/store/health-data';
@@ -309,6 +310,44 @@ function CoreDataCard({
 }
 
 export default async function HomePage(): Promise<React.JSX.Element> {
+  if (isGitHubPagesExport()) {
+    return (
+      <>
+        <TopNav />
+        <main className="mx-auto max-w-6xl px-6 pt-32 pb-16">
+          <header className="border-b border-border pb-10 mb-6">
+            <p className="font-mono text-sm uppercase tracking-widest text-teal-800 dark:text-teal-200">
+              Vitals.AI / Public preview
+            </p>
+            <h1 className="text-5xl sm:text-7xl tracking-tight font-medium my-6">Health overview</h1>
+            <p className="max-w-xl text-lg text-muted-foreground">
+              Explore the record views below. This static site has no connected health records.
+              Scores and trends require data in a local installation.
+            </p>
+            <Link href="/tools/guides" className="inline-block mt-6 underline underline-offset-4">
+              Read the setup guides →
+            </Link>
+          </header>
+          <nav aria-label="Health records" className="grid md:grid-cols-3 gap-4">
+            {[
+              ['Biomarkers', 'Blood test results, units and reference ranges.', '/biomarkers'],
+              ['Body composition', 'Lean mass, body fat and changes between scans.', '/body-comp'],
+              ['Lifestyle', 'Sleep consistency, heart rate and daily activity.', '/lifestyle'],
+            ].map(([title, description, href], i) => (
+              <Link key={href} href={href} className="vitals-card p-6 block">
+                <span className="flex justify-between font-mono text-teal-800 dark:text-teal-200" aria-hidden="true">
+                  <span>0{i + 1}</span> ↗
+                </span>
+                <h2 className="mt-12 mb-3 font-medium tracking-tight text-2xl">{title}</h2>
+                <p className="text-muted-foreground">{description}</p>
+              </Link>
+            ))}
+          </nav>
+        </main>
+      </>
+    );
+  }
+
   const [biomarkers, bodyComp, activity, phenoAge, chronoAge, events, timestamps] =
     await Promise.all([
       HealthDataStore.getBiomarkers(),
@@ -387,10 +426,10 @@ export default async function HomePage(): Promise<React.JSX.Element> {
                   <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
                     <div className="space-y-2">
                       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                        Core Frontend Restored
+                        Personal records
                       </p>
                       <h1 className="text-3xl lg:text-4xl font-bold tracking-tight text-foreground">
-                        Vitals.AI Home
+                        Health overview
                       </h1>
                       <p className="text-muted-foreground max-w-2xl">
                         Unified view of your biomarkers, body composition, lifestyle recovery, and

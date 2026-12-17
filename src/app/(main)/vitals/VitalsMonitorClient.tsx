@@ -58,11 +58,10 @@ interface VitalMetric {
 // ===== Mock data generator for demo =====
 
 function generateHistory(base: number, variance: number, points: number = 24): VitalReading[] {
-    const now = new Date();
+    // A fixed sample day keeps the static export and hydration identical.
     return Array.from({ length: points }, (_, i) => ({
-        time: new Date(now.getTime() - (points - 1 - i) * 3600000)
-            .toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }),
-        value: Math.round((base + (Math.random() - 0.5) * variance * 2) * 10) / 10,
+        time: String(i % 24).padStart(2, '0') + ':00',
+        value: Math.round((base + Math.sin(i * 1.7 + base) * variance) * 10) / 10,
     }));
 }
 
@@ -571,7 +570,7 @@ export default function VitalsMonitorClient() {
                                 </div>
                                 <div>
                                     <h1 className="text-2xl font-bold text-white">Vitals Monitor</h1>
-                                    <p className="text-white/40 text-sm">WHOOP 5.0 · Advanced Biosensor Suite · 2026</p>
+                                    <p className="text-white/40 text-sm">Illustrative day · Simulated sensor readings</p>
                                 </div>
                             </div>
                         </div>
@@ -593,7 +592,7 @@ export default function VitalsMonitorClient() {
                             {criticalCount === 0 && warningCount === 0 && (
                                 <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/25">
                                     <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
-                                    <span className="text-xs font-medium text-emerald-400">All vitals normal</span>
+                                    <span className="text-xs font-medium text-emerald-400">Sample readings</span>
                                 </div>
                             )}
                         </div>
@@ -680,7 +679,7 @@ export default function VitalsMonitorClient() {
                                     {
                                         icon: '🌡️',
                                         title: 'Temp Deviation: +0.1°C',
-                                        body: 'Within normal range. No illness signal detected.',
+                                        body: 'This example shows a steady temperature trend.',
                                     },
                                 ].map((tip, i) => (
                                     <motion.div

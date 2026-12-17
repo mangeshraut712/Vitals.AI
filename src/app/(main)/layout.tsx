@@ -1,3 +1,4 @@
+import { isGitHubPagesExport } from '@/lib/runtime/paths';
 import { TopNav } from '@/components/layout/TopNav';
 import { GlobalChatWidget } from '@/components/ai-chat/GlobalChatWidget';
 import { PwaBootstrap } from '@/components/layout/PwaBootstrap';
@@ -12,7 +13,14 @@ export default function MainLayout({
     <div className="min-h-screen bg-background text-foreground transition-colors duration-300">
       <TopNav />
       {/* Main content with top padding for floating nav */}
-      <main className="pt-20 pb-28">{children}</main>
+      <main className="pt-20 pb-28">
+        {isGitHubPagesExport() && (
+          <p className="mx-auto max-w-7xl px-6 py-3 font-mono text-sm text-teal-800 dark:text-teal-200 border-b border-border">
+            Public preview · No connected records · Example values only
+          </p>
+        )}
+        {children}
+      </main>
       <GlobalChatWidget />
       <PwaBootstrap />
       <FloatingDock />

@@ -7,7 +7,7 @@ import { SUPPORTED_DEVICES } from '@/features/sync/types';
 import AddDeviceModal from './AddDeviceModal';
 import GlucoseChart from './GlucoseChart';
 import { DEMO_FUTURE_STATS } from '@/lib/future/demo-stats';
-import { withBasePath } from '@/lib/runtime/paths';
+import { isGitHubPagesExport, withBasePath } from '@/lib/runtime/paths';
 
 interface DashboardStats {
     healthScore: number;
@@ -44,6 +44,10 @@ export default function FutureDashboard(): React.JSX.Element {
 
         async function fetchStats() {
             try {
+                if (isGitHubPagesExport()) {
+                    setStats(DEMO_FUTURE_STATS);
+                    return;
+                }
                 const res = await fetch(withBasePath('/api/future/stats'), { signal: controller.signal });
                 if (res.ok) {
                     const data = await res.json();

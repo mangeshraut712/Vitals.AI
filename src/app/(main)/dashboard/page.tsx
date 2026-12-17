@@ -1,3 +1,4 @@
+import { isGitHubPagesExport } from '@/lib/runtime/paths';
 import Link from 'next/link';
 import { HealthDataStore } from '@/lib/store/health-data';
 import { generateGoals } from '@/lib/analysis/goals';
@@ -154,21 +155,28 @@ export default async function DashboardPage(): Promise<React.JSX.Element> {
 
         {/* Unified Health Card - Bio Age + Health Score + Action Items */}
         <div className="w-full">
-          <UnifiedHealthCard
-            chronologicalAge={chronoAge}
-            phenoAge={phenoAge}
-            lifestyleMetrics={{
-              hrv: weeklySummary?.hrv ?? null,
-              steps: weeklySummary?.steps ?? null,
-              sleepHours: weeklySummary?.sleepHours ?? null,
-              recovery: weeklySummary?.recovery ?? null,
-            }}
-            bodyCompMetrics={{
-              bodyFatPercent: bodyComp?.bodyFatPercent ?? null,
-              muscleMass: bodyComp?.leanMass ?? null,
-            }}
-            goals={goals}
-          />
+          {isGitHubPagesExport() ? (
+            <div className="vitals-card p-6">
+              <h2 className="font-semibold text-xl">No health score available</h2>
+              <p className="text-muted-foreground mt-2">The preview has no connected records. Open the guides to set up a local installation.</p>
+            </div>
+          ) : (
+            <UnifiedHealthCard
+              chronologicalAge={chronoAge}
+              phenoAge={phenoAge}
+              lifestyleMetrics={{
+                hrv: weeklySummary?.hrv ?? null,
+                steps: weeklySummary?.steps ?? null,
+                sleepHours: weeklySummary?.sleepHours ?? null,
+                recovery: weeklySummary?.recovery ?? null,
+              }}
+              bodyCompMetrics={{
+                bodyFatPercent: bodyComp?.bodyFatPercent ?? null,
+                muscleMass: bodyComp?.leanMass ?? null,
+              }}
+              goals={goals}
+            />
+          )}
         </div>
 
         {/* Main Grid Layout - Digital Twin + Stats */}
@@ -191,7 +199,7 @@ export default async function DashboardPage(): Promise<React.JSX.Element> {
             <div className="bg-card border border-border rounded-xl p-6 shadow-sm h-full min-h-[500px] flex flex-col">
               <div className="flex items-center justify-between mb-6">
                 <h3 className="text-lg font-semibold text-foreground">Digital Twin</h3>
-                <span className="px-2 py-1 rounded-full bg-secondary text-xs font-medium text-secondary-foreground">Live Model</span>
+                <span className="px-2 py-1 rounded-full bg-secondary text-xs font-medium text-secondary-foreground">{isGitHubPagesExport() ? 'Preview' : 'Live Model'}</span>
               </div>
               <div className="flex-1 w-full bg-secondary/30 rounded-lg overflow-hidden relative">
                 <DigitalTwinLoader

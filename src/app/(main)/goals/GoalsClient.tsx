@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Plus, Target } from 'lucide-react';
 import type { Goal } from '@/lib/analysis/goals';
 import type { UserGoal } from '@/lib/types/user-goal';
-import { withBasePath } from '@/lib/runtime/paths';
+import { isGitHubPagesExport, withBasePath } from '@/lib/runtime/paths';
 
 interface GoalsClientProps {
   autoGoals: Goal[];
@@ -39,6 +39,7 @@ export function GoalsClient({ autoGoals }: GoalsClientProps): React.JSX.Element 
   // Fetch user goals on mount
   const fetchUserGoals = useCallback(async () => {
     try {
+      if (isGitHubPagesExport()) return;
       const response = await fetch(withBasePath('/api/goals'));
       const data = (await response.json()) as UserGoalsResponse;
 

@@ -1,3 +1,4 @@
+import { withBasePath } from "@/lib/runtime/paths";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "next-themes";
@@ -24,16 +25,16 @@ export const metadata: Metadata = {
     default: "Vitals.AI — Privacy-First Health Dashboard",
     template: "%s | Vitals.AI",
   },
-  manifest: "/manifest.json",
+  manifest: withBasePath("/manifest.json"),
   description:
     "AI-powered health dashboard with biomarker analysis, biological age tracking, and digital twin visualization. Your data never leaves your machine.",
   icons: {
     icon: [
       { url: "/favicon.ico" },
-      { url: "/icons/vitals-logo.png", type: "image/png" },
+      { url: withBasePath("/icons/vitals-logo.png"), type: "image/png" },
     ],
     shortcut: "/favicon.ico",
-    apple: "/icons/vitals-logo.png",
+    apple: withBasePath("/icons/vitals-logo.png"),
   },
   keywords: [
     "health dashboard",
