@@ -46,3 +46,7 @@ Use short, action-oriented commit messages, for example:
 - `feat(dashboard): add health event feed`
 - `fix(api): handle missing goal payload`
 - `docs: update quick start for new repo URL`
+
+## Documentation map
+
+See [REPOSITORY_GUIDE.md](REPOSITORY_GUIDE.md) for project references and documentation maintenance rules.

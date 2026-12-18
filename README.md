@@ -131,3 +131,5 @@ Health files stay in `/data`. Pages deploys an empty data tree plus a **public s
 ## Temporary page counts
 
 From 6 December 2026 at 16:30 UTC until 5 January 2027 at 16:30 UTC, the GitHub Pages site counts visible page loads. It sends only a fixed site code to Supabase, without cookies, referrer, page URL or app content. The database keeps daily totals. Hosting providers may process standard network metadata. Do Not Track and Global Privacy Control opt out.
+
+[Repository guide](REPOSITORY_GUIDE.md) · [Contributing](CONTRIBUTING.md) · [Agent instructions](AGENTS.md)
