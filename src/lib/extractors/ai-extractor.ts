@@ -1,5 +1,6 @@
 import { createOpenAI } from '@ai-sdk/openai';
 import { generateText } from 'ai';
+import { isGlucoseMgDl, isUnitGatedGlucoseAlias } from '@/lib/biomarkers/glucose-units';
 import { ExtractedBiomarkers, DynamicBiomarker } from './biomarkers';
 import { getOpenRouterHeaders } from '@/lib/runtime/deployment';
 
@@ -336,23 +337,11 @@ const DIFFERENTIAL_KEYS: Record<string, { percent: string; absolute: string }> =
 };
 
 const ABSOLUTE_CELL_KEYS = new Set(['lymphocytes', 'neutrophils', 'monocytes']);
-const UNIT_GATED_GLUCOSE_ALIASES = new Set([
-  'fasting blood sugar',
-  'fasting blood glucose',
-  'fasting plasma glucose',
-  'blood glucose',
-  'plasma glucose',
-]);
-
-function isGlucoseMgDl(unit: string): boolean {
-  const compact = unit.toLowerCase().replace(/\s+/g, '');
-  return compact === 'mg/dl' || compact === 'mgdl';
-}
 
 function resolveMappedKey(mappedKey: string, name: string, unit: string): string | undefined {
   if (
     mappedKey === 'glucose' &&
-    UNIT_GATED_GLUCOSE_ALIASES.has(name) &&
+    isUnitGatedGlucoseAlias(name) &&
     !isGlucoseMgDl(unit)
   ) {
     return undefined;

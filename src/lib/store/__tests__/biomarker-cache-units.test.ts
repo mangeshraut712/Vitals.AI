@@ -177,5 +177,7 @@ describe('cached absolute cell counts', () => {
 
     expect(biomarkers.glucose).toBe(100);
     expect(mmolEvent?.status).not.toBe('out_of_range');
+    expect(mmolEvent?.id.startsWith('biomarker:glucose:')).toBe(false);
+    expect(mmolEvent?.id.startsWith('biomarker:glucose_mmol_l:')).toBe(true);
   });
 });

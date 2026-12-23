@@ -5,6 +5,7 @@
 import fs from 'fs';
 import path from 'path';
 import { calculateDerivedBiomarkers } from '@/lib/biomarkers/calculations';
+import { isGlucoseMgDl, isUnitGatedGlucoseAlias } from '@/lib/biomarkers/glucose-units';
 import { BIOMARKER_REFERENCES } from '@/lib/biomarkers/reference';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
@@ -313,25 +314,12 @@ const NAME_TO_ID: Record<string, string> = {
 /**
  * Normalize a biomarker name to our standard ID
  */
-const UNIT_GATED_GLUCOSE_ALIASES = new Set([
-  'fasting blood sugar',
-  'fasting blood glucose',
-  'fasting plasma glucose',
-  'blood glucose',
-  'plasma glucose',
-]);
-
-function isGlucoseMgDl(unit: string): boolean {
-  const compact = unit.toLowerCase().replace(/\s+/g, '');
-  return compact === 'mg/dl' || compact === 'mgdl';
-}
-
 export function normalizeBiomarkerName(name: string, unit?: string): string {
   const normalized = name.toLowerCase().trim();
   const mapped = NAME_TO_ID[normalized] ?? normalized.replace(/[^a-z0-9]/g, '_');
   if (
     mapped === 'glucose' &&
-    UNIT_GATED_GLUCOSE_ALIASES.has(normalized) &&
+    isUnitGatedGlucoseAlias(normalized) &&
     unit !== undefined &&
     !isGlucoseMgDl(unit)
   ) {

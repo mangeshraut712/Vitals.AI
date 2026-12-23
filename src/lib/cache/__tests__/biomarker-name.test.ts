@@ -5,6 +5,10 @@ describe('normalizeBiomarkerName', () => {
   it('maps mg/dL fasting glucose aliases onto glucose and leaves mmol/L aliases unmapped', () => {
     expect(normalizeBiomarkerName('Fasting Blood Glucose', 'mg/dL')).toBe('glucose');
     expect(normalizeBiomarkerName('Fasting Plasma Glucose', 'mmol/L')).toBe('fasting_plasma_glucose');
+    expect(normalizeBiomarkerName('Fasting Glucose', 'mmol/L')).toBe('fasting_glucose');
+    expect(normalizeBiomarkerName('Glucose, fasting', 'mmol/L')).toBe('glucose__fasting');
+    expect(normalizeBiomarkerName('Glucose, serum', 'mmol/L')).toBe('glucose__serum');
+    expect(normalizeBiomarkerName('Fasting Glucose', 'mg/dL')).toBe('glucose');
   });
 
   it('remaps a cached fasting glucose alias and recomputes glucose-derived markers', () => {

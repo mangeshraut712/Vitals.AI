@@ -38,6 +38,25 @@ import type {
   HealthEventSource,
 } from '@/lib/types/health-events';
 
+function displacedGlucoseEventKey(marker: {
+  name: string;
+  unit: string;
+  category?: string;
+}): string {
+  const name = marker.name.toLowerCase();
+  const category = marker.category?.toLowerCase() ?? '';
+  if (
+    name.includes('urine') ||
+    name.includes('urinalysis') ||
+    category.includes('urine') ||
+    category.includes('urinalysis')
+  ) {
+    return 'urine_glucose';
+  }
+  const unit = marker.unit.toLowerCase().replace(/[^a-z0-9]/g, '_') || 'unit';
+  return `glucose_${unit}`;
+}
+
 function isBloodGlucoseMgDlCacheRow(marker: {
   name: string;
   unit: string;
@@ -653,7 +672,7 @@ class HealthDataStoreClass {
         const mappedId = normalizeBiomarkerName(marker.name, marker.unit);
         const id =
           mappedId === 'glucose' && !isBloodGlucoseMgDlCacheRow(marker)
-            ? marker.name.toLowerCase().replace(/[^a-z0-9]/g, '_')
+            ? displacedGlucoseEventKey(marker)
             : mappedId;
         const status =
           mappedId === 'glucose' && !isBloodGlucoseMgDlCacheRow(marker)
