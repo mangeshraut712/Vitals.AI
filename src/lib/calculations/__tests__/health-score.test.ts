@@ -37,6 +37,14 @@ describe('calculateHealthScore', () => {
     expect(result.breakdown.biomarkerScore).toBe(60);
   });
 
+  it('ignores a non-finite WBC instead of awarding optimal points', () => {
+    const result = calculateHealthScore({ wbc: Number.NaN, glucose: 80 }, null, []);
+
+    expect(result.breakdown.totalBiomarkers).toBe(1);
+    expect(result.breakdown.optimalCount).toBe(1);
+    expect(result.breakdown.biomarkerScore).toBe(100);
+  });
+
   it('does not treat missing wearable zeros as measured HRV or resting heart rate', () => {
     const result = calculateHealthScore(
       {},

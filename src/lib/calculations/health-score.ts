@@ -71,7 +71,7 @@ function calculateBiomarkerScore(biomarkers: ExtractedBiomarkers): {
     // Fallback: count individual keys (regex extraction path)
     for (const [key, value] of Object.entries(biomarkers)) {
       if (key === 'patientAge' || key === 'all' || value === undefined) continue;
-      if (typeof value !== 'number') continue;
+      if (typeof value !== 'number' || !Number.isFinite(value)) continue;
       if (!BIOMARKER_REFERENCES[key]) continue;
 
       total++;

@@ -186,6 +186,7 @@ export function getBiomarkerStatus(
 ): BiomarkerStatus {
   const ref = BIOMARKER_REFERENCES[key];
   if (!ref) return 'normal';
+  if (!Number.isFinite(value)) return 'out_of_range';
 
   const { optimal, normal } = ref;
 
@@ -210,6 +211,7 @@ export function getBiomarkerStatus(
 }
 
 function isInRange(value: number, range: { min?: number; max?: number }): boolean {
+  if (!Number.isFinite(value)) return false;
   if (range.min !== undefined && value < range.min) return false;
   if (range.max !== undefined && value > range.max) return false;
   return true;

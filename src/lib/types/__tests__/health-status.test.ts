@@ -26,6 +26,12 @@ describe('getBiomarkerStatus', () => {
     expect(getBiomarkerStatus('alkalinePhosphatase', 42)).toBe('borderline');
     expect(getBiomarkerStatus('alkalinePhosphatase', 44)).toBe('optimal');
   });
+
+  it('does not treat a non-finite reading as in range', () => {
+    expect(getBiomarkerStatus('wbc', Number.NaN)).toBe('out_of_range');
+    expect(getBiomarkerStatus('wbc', Number.POSITIVE_INFINITY)).toBe('out_of_range');
+    expect(getBiomarkerStatus('alkalinePhosphatase', Number.NaN)).not.toBe('optimal');
+  });
   it('treats one-sided low HDL as borderline before it is out of range', () => {
     expect(getBiomarkerStatus('hdl', 80)).toBe('optimal');
     expect(getBiomarkerStatus('hdl', 38)).toBe('borderline');

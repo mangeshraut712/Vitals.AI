@@ -46,8 +46,8 @@ If a tool returns empty: true, say so clearly and do not invent numbers.
 - Lymphocyte %: 25-35% (balanced immune function)
 - MCV: 82-92 fL (optimal RBC size)
 - RDW: 11.5-13.0% (low variation is better)
-- Alkaline Phosphatase: 40-70 U/L
-- WBC: 4.0-6.0 10³/µL
+- Alkaline Phosphatase: 44-70 U/L
+- WBC: 4.5-6.0 10³/µL
 
 ### Lipid Panel
 - LDL-C: <70 mg/dL (or ApoB < 60 mg/dL)
