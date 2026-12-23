@@ -127,4 +127,29 @@ describe('normalizeBiomarkerName', () => {
       unit: 'mmol/L',
     });
   });
+
+  it('demotes a stale mmol/L fasting glucose row that was cached as glucose', () => {
+    const canonical = canonicalizeCachedBiomarkers([
+      {
+        id: 'glucose',
+        name: 'Fasting Glucose',
+        value: 5.6,
+        unit: 'mmol/L',
+        source: 'measured',
+      },
+      {
+        id: 'fastingInsulin',
+        name: 'Fasting Insulin',
+        value: 8,
+        unit: 'uIU/mL',
+        source: 'measured',
+      },
+    ]);
+
+    expect(canonical.find((marker) => marker.id === 'glucose')).toBeUndefined();
+    expect(canonical.find((marker) => marker.id === 'glucose_mmol_l')).toMatchObject({
+      value: 5.6,
+      unit: 'mmol/L',
+    });
+  });
 });

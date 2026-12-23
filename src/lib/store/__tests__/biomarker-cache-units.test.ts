@@ -180,4 +180,73 @@ describe('cached absolute cell counts', () => {
     expect(mmolEvent?.id.startsWith('biomarker:glucose:')).toBe(false);
     expect(mmolEvent?.id.startsWith('biomarker:glucose_mmol_l:')).toBe(true);
   });
+
+  it('does not load a stale mmol/L fasting glucose cache row onto the glucose key', async () => {
+    vi.mocked(getDataFiles).mockReturnValue([
+      {
+        name: 'labs.pdf',
+        type: 'bloodwork',
+        path: '/data/labs.pdf',
+        extension: '.pdf',
+      },
+    ]);
+    vi.mocked(readBiomarkerCache).mockReturnValue({
+      version: 1,
+      extractedAt: '2026-01-01T00:00:00.000Z',
+      sourceFile: 'labs.pdf',
+      sourceHash: 'hash',
+      patientAge: 35,
+      biomarkers: [
+        {
+          id: 'glucose',
+          name: 'Fasting Glucose',
+          value: 5.6,
+          unit: 'mmol/L',
+          source: 'measured',
+        },
+      ],
+    });
+
+    const { HealthDataStore } = await import('../health-data');
+    await HealthDataStore.loadAllData();
+    const biomarkers = await HealthDataStore.getBiomarkers();
+
+    expect(biomarkers.glucose).toBeUndefined();
+  });
+
+  it('keeps a lab high flag on a mmol/L fasting glucose event', async () => {
+    vi.mocked(getDataFiles).mockReturnValue([
+      {
+        name: 'labs.pdf',
+        type: 'bloodwork',
+        path: '/data/labs.pdf',
+        extension: '.pdf',
+      },
+    ]);
+    vi.mocked(readBiomarkerCache).mockReturnValue({
+      version: 1,
+      extractedAt: '2026-01-01T00:00:00.000Z',
+      sourceFile: 'labs.pdf',
+      sourceHash: 'hash',
+      patientAge: 35,
+      biomarkers: [
+        {
+          id: 'fasting_glucose',
+          name: 'Fasting Glucose',
+          value: 7.2,
+          unit: 'mmol/L',
+          labStatus: 'high',
+          source: 'measured',
+        },
+      ],
+    });
+
+    const { HealthDataStore } = await import('../health-data');
+    await HealthDataStore.loadAllData();
+    const events = await HealthDataStore.getHealthEvents({ limit: 10 });
+    const mmolEvent = events.find((event) => event.unit === 'mmol/L');
+
+    expect(mmolEvent?.status).toBe('out_of_range');
+    expect(mmolEvent?.id.startsWith('biomarker:glucose_mmol_l:')).toBe(true);
+  });
 });

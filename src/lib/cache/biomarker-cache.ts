@@ -381,11 +381,18 @@ export function canonicalizeCachedBiomarkers(biomarkers: CachedBiomarker[]): Cac
     if (biomarker.source === 'calculated') continue;
     const remappedId = normalizeBiomarkerName(biomarker.name, biomarker.unit);
     const wasCanonicalGlucose = biomarker.id === 'glucose';
-    const next =
-      remappedId === 'glucose' && biomarker.id !== 'glucose'
-        ? { ...biomarker, id: 'glucose' }
-        : biomarker;
-    if (next.id === 'glucose' && biomarker.id !== 'glucose') remappedGlucose = true;
+    const keepGlucoseId =
+      remappedId === 'glucose' &&
+      !isUrineGlucoseCacheRow(biomarker) &&
+      isGlucoseMgDl(biomarker.unit);
+    let next = biomarker;
+    if (keepGlucoseId && biomarker.id !== 'glucose') {
+      next = { ...biomarker, id: 'glucose' };
+      remappedGlucose = true;
+    } else if (biomarker.id === 'glucose' && !keepGlucoseId) {
+      next = { ...biomarker, id: displacedGlucoseId(biomarker) };
+      remappedGlucose = true;
+    }
 
     if (next.id === 'glucose' && seenIds.has('glucose')) {
       const index = measured.findIndex((marker) => marker.id === 'glucose');
