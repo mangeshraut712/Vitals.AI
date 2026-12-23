@@ -4,36 +4,70 @@ export interface DatedActivityRow {
   date: string;
 }
 
+export interface TimedWorkoutRow extends DatedActivityRow {
+  workoutStart?: string;
+}
+
 /**
  * Parse a wearable date as a UTC calendar day.
- * YYYY-MM-DD prefixes stay on that civil date so local timezones cannot
- * shift the window. Unreadable values return null.
+ * Only ISO `YYYY-MM-DD` prefixes are accepted so local-time `Date.parse`
+ * cannot shift a civil day. Unreadable or non-ISO values return null.
  */
 export function parseActivityDay(date: string): number | null {
   const trimmed = date.trim();
   if (!trimmed) return null;
 
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
-  if (match) {
-    const year = Number(match[1]);
-    const month = Number(match[2]);
-    const day = Number(match[3]);
-    const utc = Date.UTC(year, month - 1, day);
-    const check = new Date(utc);
-    if (
-      check.getUTCFullYear() !== year ||
-      check.getUTCMonth() !== month - 1 ||
-      check.getUTCDate() !== day
-    ) {
-      return null;
-    }
-    return utc;
-  }
+  if (!match) return null;
 
-  const parsed = Date.parse(trimmed);
-  if (!Number.isFinite(parsed)) return null;
-  const instant = new Date(parsed);
-  return Date.UTC(instant.getUTCFullYear(), instant.getUTCMonth(), instant.getUTCDate());
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const utc = Date.UTC(year, month - 1, day);
+  const check = new Date(utc);
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return utc;
+}
+
+/**
+ * Parse an ISO-like workout timestamp for same-day ordering.
+ * Date-only values sort at midnight. Non-ISO values return null.
+ */
+export function parseActivityInstant(value: string): number | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+
+  const match =
+    /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.exec(
+      trimmed
+    );
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4] ?? 0);
+  const minute = Number(match[5] ?? 0);
+  const second = Number(match[6] ?? 0);
+  const utc = Date.UTC(year, month - 1, day, hour, minute, second);
+  const check = new Date(utc);
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day ||
+    check.getUTCHours() !== hour ||
+    check.getUTCMinutes() !== minute ||
+    check.getUTCSeconds() !== second
+  ) {
+    return null;
+  }
+  return utc;
 }
 
 export function sortActivityByDate<T extends DatedActivityRow>(rows: T[]): T[] {
@@ -47,11 +81,43 @@ export function sortActivityByDate<T extends DatedActivityRow>(rows: T[]): T[] {
   });
 }
 
+function workoutInstant(workout: TimedWorkoutRow): number | null {
+  if (workout.workoutStart) {
+    const started = parseActivityInstant(workout.workoutStart);
+    if (started !== null) return started;
+  }
+  return parseActivityDay(workout.date);
+}
+
+export function sortWorkoutsByStart<T extends TimedWorkoutRow>(workouts: T[]): T[] {
+  return [...workouts].sort((left, right) => {
+    const leftInstant = workoutInstant(left);
+    const rightInstant = workoutInstant(right);
+    if (leftInstant === null && rightInstant === null) return 0;
+    if (leftInstant === null) return 1;
+    if (rightInstant === null) return -1;
+    return leftInstant - rightInstant;
+  });
+}
+
+/**
+ * Keep dated workouts only, order them by start time, and return the newest
+ * `limit` rows. Blank or non-ISO dates never enter the recent list.
+ */
+export function selectRecentWorkouts<T extends TimedWorkoutRow>(workouts: T[], limit: number): T[] {
+  if (!Number.isFinite(limit) || limit < 1 || workouts.length === 0) {
+    return [];
+  }
+
+  const dated = workouts.filter((workout) => parseActivityDay(workout.date) !== null);
+  return sortWorkoutsByStart(dated).slice(-Math.floor(limit));
+}
+
 /**
  * Keep rows whose dates fall in the last `days` calendar days ending on the
  * latest parseable date. This is a date window, not "the last N records".
  *
- * If no row has a parseable date, fall back to the last N rows so undated
+ * If no row has a parseable ISO date, fall back to the last N rows so undated
  * imports still produce a summary.
  */
 export function selectActivityWindow<T extends DatedActivityRow>(rows: T[], days: number): T[] {

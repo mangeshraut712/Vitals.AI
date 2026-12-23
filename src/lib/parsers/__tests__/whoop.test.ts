@@ -123,6 +123,20 @@ describe('parseWhoopFolder', () => {
     expect(workouts[1]).toMatchObject({ duration: 0, activityName: 'Unknown', gpsEnabled: false });
   });
 
+  it('orders same-day workouts by start time when the export is newest first', () => {
+    write(
+      'workouts.csv',
+      [
+        'Cycle start time,Workout start time,Workout end time,Duration (min),Activity name',
+        '2026-03-02 22:10:00,2026-03-03 18:00:00,2026-03-03 18:45:00,45,Evening Run',
+        '2026-03-02 22:10:00,2026-03-03 07:00:00,2026-03-03 07:30:00,30,Morning Lift',
+      ].join('\n')
+    );
+
+    const { workouts } = parseWhoopFolder(dir);
+    expect(workouts.map((entry) => entry.activityName)).toEqual(['Morning Lift', 'Evening Run']);
+  });
+
   it('parses journal entries and spans the date range across files', () => {
     write(
       'journal_entries.csv',

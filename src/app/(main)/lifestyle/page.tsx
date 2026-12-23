@@ -1,4 +1,4 @@
-import { selectActivityWindow, sortActivityByDate } from '@/lib/activity/activity-window';
+import { selectActivityWindow, selectRecentWorkouts } from '@/lib/activity/activity-window';
 import { averageMeasured, averageRecorded } from '@/lib/activity/measured-values';
 import { HealthDataStore, type ActivityData } from '@/lib/store/health-data';
 import type { WhoopData } from '@/lib/parsers/whoop';
@@ -47,7 +47,7 @@ export default async function LifestylePage(): Promise<React.JSX.Element> {
   const activityData = await getActivityData();
   const whoopData = await getWhoopData();
   const averages = calculateAverages(activityData);
-  const recentWorkouts = sortActivityByDate(whoopData?.workouts ?? []).slice(-10);
+  const recentWorkouts = selectRecentWorkouts(whoopData?.workouts ?? [], 10);
 
   return (
     <LifestyleClient
