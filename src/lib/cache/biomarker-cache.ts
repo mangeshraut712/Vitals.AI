@@ -4,6 +4,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import { calculateDerivedBiomarkers } from '@/lib/biomarkers/calculations';
 import { BIOMARKER_REFERENCES } from '@/lib/biomarkers/reference';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
@@ -340,6 +341,47 @@ export function normalizeBiomarkerName(name: string, unit?: string): string {
 }
 
 /**
+ * Promote cached fasting-glucose aliases to the glucose id and refresh
+ * derived markers when that remap changes the glucose input.
+ */
+export function canonicalizeCachedBiomarkers(biomarkers: CachedBiomarker[]): CachedBiomarker[] {
+  let remappedGlucose = false;
+  const measured: CachedBiomarker[] = [];
+  const seenIds = new Set<string>();
+
+  for (const biomarker of biomarkers) {
+    if (biomarker.source === 'calculated') continue;
+    const remappedId = normalizeBiomarkerName(biomarker.name, biomarker.unit);
+    const next =
+      remappedId === 'glucose' && biomarker.id !== 'glucose'
+        ? { ...biomarker, id: 'glucose' }
+        : biomarker;
+    if (next.id === 'glucose' && biomarker.id !== 'glucose') remappedGlucose = true;
+    if (seenIds.has(next.id)) continue;
+    seenIds.add(next.id);
+    measured.push(next);
+  }
+
+  if (!remappedGlucose) return biomarkers;
+
+  const rawValues: Record<string, number> = {};
+  for (const marker of measured) {
+    rawValues[marker.id] = marker.value;
+  }
+
+  const calculated = calculateDerivedBiomarkers(rawValues).map((marker) => ({
+    id: marker.id,
+    name: marker.name,
+    value: marker.value,
+    unit: marker.unit,
+    source: 'calculated' as const,
+    category: 'Calculated',
+  }));
+
+  return [...measured, ...calculated.filter((marker) => !seenIds.has(marker.id))];
+}
+
+/**
  * Get display name for a biomarker ID
  */
 export function getDisplayName(id: string, originalName: string): string {
@@ -375,7 +417,10 @@ export function readCache(): BiomarkerCache | null {
       return null;
     }
 
-    return cache;
+    return {
+      ...cache,
+      biomarkers: canonicalizeCachedBiomarkers(cache.biomarkers),
+    };
   } catch (error) {
     console.error('[Cache] Error reading cache:', error);
     return null;
