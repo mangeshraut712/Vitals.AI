@@ -312,6 +312,29 @@ describe('HealthDataStore', () => {
     expect(severityByDate['2026-01-05']).toBe('info');
   });
 
+  it('does not treat whitespace or boolean step cells as recorded zeros', async () => {
+    vi.mocked(getDataFiles).mockReturnValue([
+      {
+        name: 'activity.csv',
+        type: 'activity',
+        path: '/data/activity.csv',
+        extension: '.csv',
+      },
+    ]);
+    vi.mocked(parseCsv).mockReturnValue([
+      { date: '2026-01-08', hrv_ms: 60, rhr_bpm: 55, sleep_hours: 8, steps: '   ' },
+      { date: '2026-01-09', hrv_ms: 60, rhr_bpm: 55, sleep_hours: 8, steps: false },
+      { date: '2026-01-10', hrv_ms: 60, rhr_bpm: 55, sleep_hours: 8, steps: 0 },
+    ]);
+    delete (globalThis as { healthDataStore?: unknown }).healthDataStore;
+
+    const { HealthDataStore } = await import('../health-data');
+    await HealthDataStore.loadAllData();
+    const activity = await HealthDataStore.getActivity();
+
+    expect(activity.map((row) => row.steps)).toEqual([undefined, undefined, 0]);
+  });
+
   it('does not treat a blank recovery cell as a recorded zero', async () => {
     vi.mocked(getDataFiles).mockReturnValue([
       {

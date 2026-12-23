@@ -1133,7 +1133,8 @@ function statusToText(status: 'optimal' | 'normal' | 'borderline' | 'out_of_rang
 }
 
 function recordedNumber(value: unknown): number | undefined {
-  if (value === undefined || value === null || value === '') return undefined;
+  if (value === undefined || value === null || typeof value === 'boolean') return undefined;
+  if (typeof value === 'string' && value.trim() === '') return undefined;
   const parsed = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(parsed) ? parsed : undefined;
 }

@@ -84,8 +84,29 @@ describe('convertFitbitToActivity', () => {
     });
 
     expect(rows).toEqual([
-      expect.objectContaining({ date: '2024-01-14', sleepHours: 7.1, sleepScore: 91, rhr: 58, hrv: 42, steps: 0 }),
+      expect.objectContaining({ date: '2024-01-14', sleepHours: 7.1, sleepScore: 91, rhr: 58, hrv: 42 }),
       expect.objectContaining({ date: '2024-01-15', hrv: 0, rhr: 0, sleepHours: 0, steps: 1230 }),
+    ]);
+    expect(rows[0]?.steps).toBeUndefined();
+  });
+
+  it('keeps an explicit zero step sample and ignores unparseable samples on other days', () => {
+    const rows = convertFitbitToActivity({
+      sleeps: [],
+      restingHeartRates: [],
+      hrvRecords: [],
+      steps: [
+        { dateTime: '2024-01-16', value: 0 },
+        { dateTime: '2024-01-17', value: 'n/a' },
+        { dateTime: '2024-01-17', value: 400 },
+      ],
+      activities: [],
+      dateRange: { start: null, end: null },
+    });
+
+    expect(rows).toEqual([
+      expect.objectContaining({ date: '2024-01-16', steps: 0 }),
+      expect.objectContaining({ date: '2024-01-17', steps: 400 }),
     ]);
   });
 
