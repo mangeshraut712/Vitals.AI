@@ -40,6 +40,11 @@ describe('parseActivityInstant', () => {
   it('rejects non-ISO timestamps', () => {
     expect(parseActivityInstant('03/03/2026 18:00:00')).toBeNull();
   });
+
+  it('applies explicit timezone offsets when comparing workout starts', () => {
+    expect(parseActivityInstant('2026-03-03T17:00:00Z')).toBe(Date.UTC(2026, 2, 3, 17, 0, 0));
+    expect(parseActivityInstant('2026-03-03 18:00:00+02:00')).toBe(Date.UTC(2026, 2, 3, 16, 0, 0));
+  });
 });
 
 describe('sortActivityByDate', () => {
@@ -136,6 +141,18 @@ describe('selectRecentWorkouts', () => {
     );
 
     expect(recent.map((entry) => entry.name)).toEqual(['dated-old', 'dated-new']);
+  });
+
+  it('keeps the later UTC instant when same-day workouts use mixed offsets', () => {
+    const recent = selectRecentWorkouts(
+      [
+        workout('2026-03-03', '2026-03-03 18:00:00+02:00', 'plus2'),
+        workout('2026-03-03', '2026-03-03T17:00:00Z', 'utc'),
+      ],
+      1
+    );
+
+    expect(recent.map((entry) => entry.name)).toEqual(['utc']);
   });
 
   it('sorts newest-first same-day workouts into start-time order', () => {

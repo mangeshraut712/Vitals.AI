@@ -44,7 +44,7 @@ export function parseActivityInstant(value: string): number | null {
   if (!trimmed) return null;
 
   const match =
-    /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.exec(
+    /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/.exec(
       trimmed
     );
   if (!match) return null;
@@ -67,7 +67,17 @@ export function parseActivityInstant(value: string): number | null {
   ) {
     return null;
   }
-  return utc;
+
+  const offset = match[7];
+  if (!offset || offset === 'Z') {
+    return utc;
+  }
+
+  const sign = offset.startsWith('-') ? -1 : 1;
+  const digits = offset.slice(1).replace(':', '');
+  const offsetMinutes = sign * (Number(digits.slice(0, 2)) * 60 + Number(digits.slice(2)));
+  if (!Number.isFinite(offsetMinutes)) return null;
+  return utc - offsetMinutes * 60 * 1000;
 }
 
 export function sortActivityByDate<T extends DatedActivityRow>(rows: T[]): T[] {
