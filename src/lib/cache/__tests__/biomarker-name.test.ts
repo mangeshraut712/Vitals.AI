@@ -110,9 +110,17 @@ describe('normalizeBiomarkerName', () => {
       value: 100,
       name: 'Fasting Blood Glucose',
     });
+    expect(urineFirst.find((marker) => marker.id === 'urine_glucose')).toMatchObject({
+      value: 20,
+      category: 'Urinalysis',
+    });
     expect(mmolFirst.find((marker) => marker.id === 'glucose')).toMatchObject({
       value: 100,
       name: 'Fasting Blood Glucose',
+    });
+    expect(mmolFirst.find((marker) => marker.id === 'glucose_mmol_l')).toMatchObject({
+      value: 5.6,
+      unit: 'mmol/L',
     });
   });
 });

@@ -360,11 +360,34 @@ function glucoseCacheRank(marker: CachedBiomarker, canonical: boolean): number {
   return canonical ? 2 : 1;
 }
 
+function displacedGlucoseId(marker: CachedBiomarker): string {
+  if (marker.id !== 'glucose') return marker.id;
+  const fallback = marker.name.toLowerCase().trim().replace(/[^a-z0-9]/g, '_') || 'glucose';
+  if (isUrineGlucoseCacheRow(marker)) return fallback === 'glucose' ? 'urine_glucose' : fallback;
+  if (!isGlucoseMgDl(marker.unit)) {
+    const unit = marker.unit.toLowerCase().replace(/[^a-z0-9]/g, '_') || 'unit';
+    return `glucose_${unit}`;
+  }
+  return fallback === 'glucose' ? 'glucose_alternate' : fallback;
+}
+
+function retainDisplacedGlucose(
+  measured: CachedBiomarker[],
+  seenIds: Set<string>,
+  displaced: CachedBiomarker
+): void {
+  const id = displacedGlucoseId(displaced);
+  if (id === 'glucose' || seenIds.has(id)) return;
+  seenIds.add(id);
+  measured.push({ ...displaced, id });
+}
+
 export function canonicalizeCachedBiomarkers(biomarkers: CachedBiomarker[]): CachedBiomarker[] {
   let remappedGlucose = false;
   const measured: CachedBiomarker[] = [];
   const seenIds = new Set<string>();
   let keptGlucoseCanonical = false;
+  let keptGlucoseSource: CachedBiomarker | undefined;
 
   for (const biomarker of biomarkers) {
     if (biomarker.source === 'calculated') continue;
@@ -383,8 +406,12 @@ export function canonicalizeCachedBiomarkers(biomarkers: CachedBiomarker[]): Cac
         current &&
         glucoseCacheRank(next, wasCanonicalGlucose) > glucoseCacheRank(current, keptGlucoseCanonical)
       ) {
+        if (keptGlucoseSource) retainDisplacedGlucose(measured, seenIds, keptGlucoseSource);
         measured[index] = next;
         keptGlucoseCanonical = wasCanonicalGlucose;
+        keptGlucoseSource = biomarker;
+      } else {
+        retainDisplacedGlucose(measured, seenIds, biomarker);
       }
       continue;
     }
@@ -392,7 +419,10 @@ export function canonicalizeCachedBiomarkers(biomarkers: CachedBiomarker[]): Cac
     if (seenIds.has(next.id)) continue;
     seenIds.add(next.id);
     measured.push(next);
-    if (next.id === 'glucose') keptGlucoseCanonical = wasCanonicalGlucose;
+    if (next.id === 'glucose') {
+      keptGlucoseCanonical = wasCanonicalGlucose;
+      keptGlucoseSource = biomarker;
+    }
   }
 
   if (!remappedGlucose) return biomarkers;
