@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { sortActivityByDate } from '../activity/activity-window';
 import { parseCsv, CsvRow } from './csv';
 
 /**
@@ -270,13 +271,13 @@ export function parseWhoopFolder(folderPath: string): WhoopData {
       const fileName = file.toLowerCase();
 
       if (fileName.includes('physiological_cycles')) {
-        result.cycles = parsePhysiologicalCycles(rows);
+        result.cycles = sortActivityByDate(parsePhysiologicalCycles(rows));
         console.log(`[Whoop] Parsed ${result.cycles.length} physiological cycles`);
       } else if (fileName.includes('sleeps')) {
-        result.sleeps = parseSleeps(rows);
+        result.sleeps = sortActivityByDate(parseSleeps(rows));
         console.log(`[Whoop] Parsed ${result.sleeps.length} sleep records`);
       } else if (fileName.includes('workouts')) {
-        result.workouts = parseWorkouts(rows);
+        result.workouts = sortActivityByDate(parseWorkouts(rows));
         console.log(`[Whoop] Parsed ${result.workouts.length} workouts`);
       } else if (fileName.includes('journal')) {
         result.journalEntries = parseJournalEntries(rows);

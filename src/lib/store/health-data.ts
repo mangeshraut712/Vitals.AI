@@ -1,4 +1,5 @@
 import path from 'path';
+import { selectActivityWindow, sortActivityByDate } from '@/lib/activity/activity-window';
 import { averageMeasured, averageRecorded } from '@/lib/activity/measured-values';
 import { getDataFiles, TrackerType } from '@/lib/files';
 import { parseTextFile } from '@/lib/parsers/text';
@@ -417,18 +418,19 @@ class HealthDataStoreClass {
       this.data.bodyComp = mergeBodyCompData(this.data.bodyComp, localBodyComp);
     }
 
-    // Parse activity data
-    this.data.activity = activityRows.map((row) => ({
+    // Parse activity data and keep it in calendar order so later "recent"
+    // windows do not depend on CSV or Whoop file order.
+    this.data.activity = sortActivityByDate(activityRows.map((row) => ({
       date: String(row.date ?? ''),
-      hrv: Number(row.hrv_ms ?? 0),
-      rhr: Number(row.rhr_bpm ?? 0),
-      sleepHours: Number(row.sleep_hours ?? 0),
+      hrv: recordedNumber(row.hrv_ms) ?? 0,
+      rhr: recordedNumber(row.rhr_bpm) ?? 0,
+      sleepHours: recordedNumber(row.sleep_hours) ?? 0,
       sleepScore: recordedNumber(row.sleep_score),
       sleepConsistency: recordedNumber(row.sleep_consistency),
       strain: recordedNumber(row.strain),
       recovery: recordedNumber(row.recovery),
       steps: recordedNumber(row.steps),
-    }));
+    })));
 
     // Calculate PhenoAge if we have age and biomarkers
     if (this.data.chronologicalAge !== null) {
@@ -742,8 +744,8 @@ class HealthDataStoreClass {
       });
     });
 
-    // Activity events for the most recent 14 days
-    const recentActivity = this.data.activity.slice(-14);
+    // Activity events for the most recent 14 calendar days
+    const recentActivity = selectActivityWindow(this.data.activity, 14);
     recentActivity.forEach((entry, index) => {
       const measuredRecovery =
         typeof entry.recovery === 'number' && Number.isFinite(entry.recovery) ? entry.recovery : null;
@@ -919,7 +921,7 @@ class HealthDataStoreClass {
     // Activity section (latest or average)
     if (this.data.activity.length > 0) {
       const recentDays = 7;
-      const recentActivity = this.data.activity.slice(-recentDays);
+      const recentActivity = selectActivityWindow(this.data.activity, recentDays);
       const activityLines: string[] = [];
       const avgHrv = averageMeasured(recentActivity.map((day) => day.hrv));
       const avgRhr = averageMeasured(recentActivity.map((day) => day.rhr));
@@ -943,7 +945,7 @@ class HealthDataStoreClass {
 
     // Whoop workouts section (only if using Whoop)
     if (this.data.whoop && this.data.whoop.workouts.length > 0) {
-      const recentWorkouts = this.data.whoop.workouts.slice(-10);
+      const recentWorkouts = sortActivityByDate(this.data.whoop.workouts).slice(-10);
       lines.push(`\n--- Recent Workouts (${recentWorkouts.length}) ---`);
       for (const workout of recentWorkouts) {
         const strainStr = workout.activityStrain

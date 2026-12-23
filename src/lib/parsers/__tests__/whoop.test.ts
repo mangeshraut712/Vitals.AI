@@ -63,6 +63,25 @@ describe('parseWhoopFolder', () => {
     });
   });
 
+  it('sorts cycles oldest-first when the export lists newest first', () => {
+    write(
+      'physiological_cycles.csv',
+      [
+        'Cycle start time,Recovery score %,Heart rate variability (ms)',
+        '2026-03-04 22:00:00,80,70',
+        '2026-03-02 22:10:00,67,61',
+        '2026-03-03 21:55:00,72,64',
+      ].join('\n')
+    );
+
+    const { cycles } = parseWhoopFolder(dir);
+    expect(cycles.map((cycle) => cycle.date)).toEqual([
+      '2026-03-02',
+      '2026-03-03',
+      '2026-03-04',
+    ]);
+  });
+
   it('dates sleeps by onset and reads the nap flag', () => {
     write(
       'sleeps.csv',
