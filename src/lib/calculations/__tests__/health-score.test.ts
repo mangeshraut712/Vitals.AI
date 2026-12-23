@@ -37,6 +37,21 @@ describe('calculateHealthScore', () => {
     expect(result.breakdown.biomarkerScore).toBe(0);
   });
 
+  it('scores an unflagged lab-normal glucose of 100 as out of range', () => {
+    const result = calculateHealthScore(
+      {
+        glucose: 100,
+        all: [{ name: 'Glucose', value: 100, unit: 'mg/dL', status: 'normal' }],
+      },
+      null,
+      []
+    );
+
+    expect(result.breakdown.outOfRangeCount).toBe(1);
+    expect(result.breakdown.normalCount).toBe(0);
+    expect(result.breakdown.biomarkerScore).toBe(0);
+  });
+
   it('does not score a below-range WBC as optimal', () => {
     const result = calculateHealthScore({ wbc: 4.2 }, null, []);
 

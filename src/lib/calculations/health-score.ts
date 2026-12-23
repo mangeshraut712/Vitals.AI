@@ -35,6 +35,33 @@ function categorizeStatus(status: BiomarkerStatus): 'optimal' | 'normal' | 'outO
   return 'outOfRange';
 }
 
+const EXTRACTED_NAME_ALIASES: Record<string, string> = {
+  'fasting glucose': 'glucose',
+  'glucose, fasting': 'glucose',
+  'glucose, serum': 'glucose',
+  'blood sugar': 'glucose',
+  a1c: 'hba1c',
+  'hemoglobin a1c': 'hba1c',
+  glycohemoglobin: 'hba1c',
+};
+
+function scorecardKeyForName(name: string): string | undefined {
+  const normalized = name.toLowerCase().trim();
+  if (BIOMARKER_REFERENCES[normalized]) return normalized;
+  if (EXTRACTED_NAME_ALIASES[normalized]) return EXTRACTED_NAME_ALIASES[normalized];
+
+  for (const [key, ref] of Object.entries(BIOMARKER_REFERENCES)) {
+    if (ref.displayName.toLowerCase() === normalized) return key;
+  }
+  return undefined;
+}
+
+function isClinicallyOutOfRange(name: string, value: number): boolean {
+  const key = scorecardKeyForName(name);
+  if (!key) return false;
+  return getBiomarkerStatus(key, value) === 'out_of_range';
+}
+
 /**
  * Calculate biomarker score (0-100)
  * Optimal = 100 points, Normal = 60 points, Out of range = 0 points
@@ -61,6 +88,9 @@ function calculateBiomarkerScore(biomarkers: ExtractedBiomarkers): {
       if (typeof marker.value !== 'number' || !Number.isFinite(marker.value)) continue;
       total++;
       if (marker.status === 'high' || marker.status === 'low') {
+        outOfRangeCount++;
+      } else if (isClinicallyOutOfRange(marker.name, marker.value)) {
+        // Lab flags can miss inclusive clinical cutoffs such as glucose 100.
         outOfRangeCount++;
       } else {
         // Lab "normal" and unflagged rows are not the same as an optimal range.
