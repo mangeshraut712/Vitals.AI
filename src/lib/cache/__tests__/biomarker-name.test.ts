@@ -70,4 +70,49 @@ describe('normalizeBiomarkerName', () => {
       expect.objectContaining({ value: 90, name: 'Glucose' }),
     ]);
   });
+
+  it('prefers a fasting mg/dL glucose alias over a urine or mmol/L glucose row', () => {
+    const urineFirst = canonicalizeCachedBiomarkers([
+      {
+        id: 'glucose',
+        name: 'Glucose',
+        value: 20,
+        unit: 'mg/dL',
+        category: 'Urinalysis',
+        source: 'measured',
+      },
+      {
+        id: 'fasting_blood_glucose',
+        name: 'Fasting Blood Glucose',
+        value: 100,
+        unit: 'mg/dL',
+        source: 'measured',
+      },
+    ]);
+    const mmolFirst = canonicalizeCachedBiomarkers([
+      {
+        id: 'glucose',
+        name: 'Glucose',
+        value: 5.6,
+        unit: 'mmol/L',
+        source: 'measured',
+      },
+      {
+        id: 'fasting_blood_glucose',
+        name: 'Fasting Blood Glucose',
+        value: 100,
+        unit: 'mg/dL',
+        source: 'measured',
+      },
+    ]);
+
+    expect(urineFirst.find((marker) => marker.id === 'glucose')).toMatchObject({
+      value: 100,
+      name: 'Fasting Blood Glucose',
+    });
+    expect(mmolFirst.find((marker) => marker.id === 'glucose')).toMatchObject({
+      value: 100,
+      name: 'Fasting Blood Glucose',
+    });
+  });
 });

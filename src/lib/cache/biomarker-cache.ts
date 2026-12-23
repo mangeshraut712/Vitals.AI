@@ -344,11 +344,27 @@ export function normalizeBiomarkerName(name: string, unit?: string): string {
  * Promote cached fasting-glucose aliases to the glucose id and refresh
  * derived markers when that remap changes the glucose input.
  */
+function isUrineGlucoseCacheRow(marker: CachedBiomarker): boolean {
+  const name = marker.name.toLowerCase();
+  const category = marker.category?.toLowerCase() ?? '';
+  return (
+    name.includes('urine') ||
+    name.includes('urinalysis') ||
+    category.includes('urine') ||
+    category.includes('urinalysis')
+  );
+}
+
+function glucoseCacheRank(marker: CachedBiomarker, canonical: boolean): number {
+  if (isUrineGlucoseCacheRow(marker) || !isGlucoseMgDl(marker.unit)) return 0;
+  return canonical ? 2 : 1;
+}
+
 export function canonicalizeCachedBiomarkers(biomarkers: CachedBiomarker[]): CachedBiomarker[] {
   let remappedGlucose = false;
   const measured: CachedBiomarker[] = [];
   const seenIds = new Set<string>();
-  let keptCanonicalGlucose = false;
+  let keptGlucoseCanonical = false;
 
   for (const biomarker of biomarkers) {
     if (biomarker.source === 'calculated') continue;
@@ -361,10 +377,14 @@ export function canonicalizeCachedBiomarkers(biomarkers: CachedBiomarker[]): Cac
     if (next.id === 'glucose' && biomarker.id !== 'glucose') remappedGlucose = true;
 
     if (next.id === 'glucose' && seenIds.has('glucose')) {
-      if (wasCanonicalGlucose && !keptCanonicalGlucose) {
-        const index = measured.findIndex((marker) => marker.id === 'glucose');
-        if (index >= 0) measured[index] = next;
-        keptCanonicalGlucose = true;
+      const index = measured.findIndex((marker) => marker.id === 'glucose');
+      const current = index >= 0 ? measured[index] : undefined;
+      if (
+        current &&
+        glucoseCacheRank(next, wasCanonicalGlucose) > glucoseCacheRank(current, keptGlucoseCanonical)
+      ) {
+        measured[index] = next;
+        keptGlucoseCanonical = wasCanonicalGlucose;
       }
       continue;
     }
@@ -372,7 +392,7 @@ export function canonicalizeCachedBiomarkers(biomarkers: CachedBiomarker[]): Cac
     if (seenIds.has(next.id)) continue;
     seenIds.add(next.id);
     measured.push(next);
-    if (wasCanonicalGlucose) keptCanonicalGlucose = true;
+    if (next.id === 'glucose') keptGlucoseCanonical = wasCanonicalGlucose;
   }
 
   if (!remappedGlucose) return biomarkers;
