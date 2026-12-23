@@ -109,8 +109,8 @@ Expected output:
 | Lymphocyte % | 25-35 | 20-40 | % | Immune function |
 | MCV | 82-92 | 80-100 | fL | Red blood cell size |
 | RDW | 11.5-13.0 | 11.5-14.5 | % | Lower is better |
-| Alkaline Phosphatase | 40-70 | 44-147 | U/L | Liver/bone health |
-| WBC | 4.0-6.0 | 4.5-11.0 | 10³/µL | Lower-normal is better |
+| Alkaline Phosphatase | 44-70 | 44-147 | U/L | Liver/bone health |
+| WBC | 4.5-6.0 | 4.5-11.0 | 10³/µL | Lower-normal is better |
 
 ### Lipid Panel
 

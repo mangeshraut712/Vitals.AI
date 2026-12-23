@@ -35,4 +35,10 @@ describe('generateContextualPills', () => {
   it('ignores keys without a reference and non-numeric values', () => {
     expect(generateContextualPills({ unknownMarker: 999, ldl: 'n/a' } as never)[0].id).toBe('optimal-1');
   });
+
+  it('asks how to improve a below-range WBC instead of treating it as optimal', () => {
+    expect(generateContextualPills({ wbc: 4.2 } as never)).toEqual([
+      { id: 'marker-wbc', label: 'How to improve WBC?' },
+    ]);
+  });
 });

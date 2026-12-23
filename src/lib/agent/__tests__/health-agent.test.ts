@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 const mockGenerateText = vi.fn();
@@ -48,5 +50,16 @@ describe('queryHealthAgent', () => {
     expect(result.error).toBeUndefined();
     expect(result.content).toContain('Offline mode');
     expect(result.content).toContain('lookupBiomarker');
+  });
+});
+
+describe('HEALTH_SYSTEM_PROMPT reference floors', () => {
+  it('keeps WBC and alkaline phosphatase optimal floors inside the lab range', () => {
+    const source = readFileSync(path.join(process.cwd(), 'src/lib/agent/health-agent.ts'), 'utf8');
+
+    expect(source).toContain('Alkaline Phosphatase: 44-70 U/L');
+    expect(source).toContain('WBC: 4.5-6.0 10³/µL');
+    expect(source).not.toContain('Alkaline Phosphatase: 40-70 U/L');
+    expect(source).not.toContain('WBC: 4.0-6.0 10³/µL');
   });
 });
