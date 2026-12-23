@@ -52,6 +52,46 @@ describe('calculateHealthScore', () => {
     expect(result.breakdown.biomarkerScore).toBe(0);
   });
 
+  it('does not apply the mg/dL glucose cutoff to other units, urine rows, or unrelated markers', () => {
+    const mmol = calculateHealthScore(
+      {
+        all: [{ name: 'Glucose', value: 5.6, unit: 'mmol/L', status: 'normal' }],
+      },
+      null,
+      []
+    );
+    const urine = calculateHealthScore(
+      {
+        all: [{ name: 'Glucose', value: 100, unit: 'mg/dL', status: 'normal', category: 'Urinalysis' }],
+      },
+      null,
+      []
+    );
+    const crp = calculateHealthScore(
+      {
+        all: [{ name: 'C-Reactive Protein', value: 3.4, unit: 'mg/L', status: 'normal' }],
+      },
+      null,
+      []
+    );
+    const fastingAlias = calculateHealthScore(
+      {
+        all: [{ name: 'Fasting Blood Sugar', value: 100, unit: 'mg/dL', status: 'normal' }],
+      },
+      null,
+      []
+    );
+
+    expect(mmol.breakdown.normalCount).toBe(1);
+    expect(mmol.breakdown.outOfRangeCount).toBe(0);
+    expect(urine.breakdown.normalCount).toBe(1);
+    expect(urine.breakdown.outOfRangeCount).toBe(0);
+    expect(crp.breakdown.normalCount).toBe(1);
+    expect(crp.breakdown.outOfRangeCount).toBe(0);
+    expect(fastingAlias.breakdown.outOfRangeCount).toBe(1);
+    expect(fastingAlias.breakdown.normalCount).toBe(0);
+  });
+
   it('does not score a below-range WBC as optimal', () => {
     const result = calculateHealthScore({ wbc: 4.2 }, null, []);
 
