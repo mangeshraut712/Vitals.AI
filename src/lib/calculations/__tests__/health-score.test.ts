@@ -29,6 +29,14 @@ describe('calculateHealthScore', () => {
     expect(result.breakdown.biomarkerScore).toBe(0);
   });
 
+  it('scores fasting glucose at the prediabetes cutoff as out of range', () => {
+    const result = calculateHealthScore({ glucose: 100 }, null, []);
+
+    expect(result.breakdown.outOfRangeCount).toBe(1);
+    expect(result.breakdown.normalCount).toBe(0);
+    expect(result.breakdown.biomarkerScore).toBe(0);
+  });
+
   it('does not score a below-range WBC as optimal', () => {
     const result = calculateHealthScore({ wbc: 4.2 }, null, []);
 

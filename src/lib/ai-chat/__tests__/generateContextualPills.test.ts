@@ -41,4 +41,10 @@ describe('generateContextualPills', () => {
       { id: 'marker-wbc', label: 'How to improve WBC?' },
     ]);
   });
+
+  it('asks about fasting glucose at the prediabetes cutoff', () => {
+    expect(generateContextualPills({ glucose: 100 } as never)).toEqual([
+      { id: 'marker-glucose', label: 'Why is my Glucose high?' },
+    ]);
+  });
 });

@@ -21,6 +21,24 @@ describe('lookupBiomarker', () => {
     });
   });
 
+  it('flags fasting glucose at the prediabetes cutoff in the summary', () => {
+    const snapshot: HealthSnapshot = {
+      biomarkers: { glucose: 100, hba1c: 5.2 },
+      bodyComp: {},
+      activity: [],
+      phenoAge: null,
+      chronologicalAge: null,
+      activitySource: 'unknown',
+    };
+
+    const result = lookupBiomarker(snapshot, { query: 'summary' });
+
+    expect(result.empty).toBe(false);
+    expect(result.data).toMatchObject({
+      matches: [expect.objectContaining({ key: 'glucose', value: 100, status: 'out_of_range' })],
+    });
+  });
+
   it('flags a below-range WBC instead of calling it optimal', () => {
     const snapshot: HealthSnapshot = {
       biomarkers: { wbc: 4.2, glucose: 80 },
