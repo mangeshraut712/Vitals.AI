@@ -1,6 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { getHealthScorecard, getRecoverySnapshot } from '../health-tools';
+import { getHealthScorecard, getRecoverySnapshot, lookupBiomarker } from '../health-tools';
 import type { HealthSnapshot } from '../health-snapshot';
+
+describe('lookupBiomarker', () => {
+  it('flags HbA1c at the prediabetes cutoff in the summary', () => {
+    const snapshot: HealthSnapshot = {
+      biomarkers: { hba1c: 5.7, glucose: 90 },
+      bodyComp: {},
+      activity: [],
+      phenoAge: null,
+      chronologicalAge: null,
+      activitySource: 'unknown',
+    };
+
+    const result = lookupBiomarker(snapshot, { query: 'summary' });
+
+    expect(result.empty).toBe(false);
+    expect(result.data).toMatchObject({
+      matches: [expect.objectContaining({ key: 'hba1c', value: 5.7, status: 'out_of_range' })],
+    });
+  });
+});
 
 describe('getHealthScorecard', () => {
   it('does not invent a composite score from body-composition-only data', () => {

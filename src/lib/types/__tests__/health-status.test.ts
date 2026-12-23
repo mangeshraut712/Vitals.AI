@@ -13,4 +13,11 @@ describe('getBiomarkerStatus', () => {
     expect(getBiomarkerStatus('ldl', 105)).toBe('borderline');
     expect(getBiomarkerStatus('ldl', 130)).toBe('out_of_range');
   });
+
+  it('treats HbA1c at the ADA prediabetes cutoff as out of range', () => {
+    expect(getBiomarkerStatus('hba1c', 5.2)).toBe('optimal');
+    expect(getBiomarkerStatus('hba1c', 5.6)).toBe('normal');
+    expect(getBiomarkerStatus('hba1c', 5.7)).toBe('out_of_range');
+    expect(getBiomarkerStatus('hba1c', 6.5)).toBe('out_of_range');
+  });
 });
