@@ -27,6 +27,15 @@ describe('mapAiBiomarkers', () => {
     expect(mapAiBiomarkers([{ name: 'Fasting Blood Sugar', value: 100, unit: 'mg/dL' }]).glucose).toBe(100);
   });
 
+  it('does not map mmol/L fasting plasma glucose onto the mg/dL glucose key', () => {
+    const extracted = mapAiBiomarkers([
+      { name: 'Fasting Plasma Glucose', value: 5.6, unit: 'mmol/L' },
+    ]);
+
+    expect(extracted.glucose).toBeUndefined();
+    expect(extracted.all?.[0]).toMatchObject({ name: 'Fasting Plasma Glucose', value: 5.6, unit: 'mmol/L' });
+  });
+
   it('stores percent differentials on the percent keys, including bare neutrophil names', () => {
     const extracted = mapAiBiomarkers([
       { name: 'Lymphocytes', value: 32, unit: '%' },

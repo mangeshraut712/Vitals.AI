@@ -458,9 +458,14 @@ class HealthDataStoreClass {
   ): ExtractedBiomarkers {
     const absoluteIds = new Set(['lymphocytes', 'neutrophils', 'monocytes']);
     const normalized = cached.map((biomarker) => {
-      if (!absoluteIds.has(biomarker.id)) return biomarker;
-      const canonical = canonicalAbsoluteCellCount(biomarker.value, biomarker.unit);
-      return { ...biomarker, value: canonical.value, unit: canonical.unit };
+      const remappedId = normalizeBiomarkerName(biomarker.name, biomarker.unit);
+      const withId =
+        remappedId === 'glucose' && biomarker.id !== 'glucose'
+          ? { ...biomarker, id: 'glucose' }
+          : biomarker;
+      if (!absoluteIds.has(withId.id)) return withId;
+      const canonical = canonicalAbsoluteCellCount(withId.value, withId.unit);
+      return { ...withId, value: canonical.value, unit: canonical.unit };
     });
 
     const result: ExtractedBiomarkers = {
@@ -500,7 +505,7 @@ class HealthDataStoreClass {
     ];
 
     const measured: CachedBiomarker[] = extracted.all.map((b) => {
-      let id = normalizeBiomarkerName(b.name);
+      let id = normalizeBiomarkerName(b.name, b.unit);
 
       // If this is a CBC differential with % unit, use the Percent variant
       if (cbcDifferentials.includes(id) && b.unit === '%') {
@@ -623,7 +628,7 @@ class HealthDataStoreClass {
     // Biomarker events: prefer explicit extracted biomarkers to preserve units/status context.
     if (this.data.biomarkers.all && this.data.biomarkers.all.length > 0) {
       this.data.biomarkers.all.forEach((marker, index) => {
-        const id = normalizeBiomarkerName(marker.name);
+        const id = normalizeBiomarkerName(marker.name, marker.unit);
         const status = getBiomarkerStatus(id, marker.value);
         events.push({
           id: `biomarker:${id}:${index}:${bloodworkTime}`,
@@ -998,10 +1003,10 @@ function mergeExtractedBiomarkers(
   if (secondaryAll.length > 0 || primaryAll.length > 0) {
     const deduped = new Map<string, (typeof secondaryAll)[number]>();
     for (const marker of secondaryAll) {
-      deduped.set(`${normalizeBiomarkerName(marker.name)}:${marker.unit}`, marker);
+      deduped.set(`${normalizeBiomarkerName(marker.name, marker.unit)}:${marker.unit}`, marker);
     }
     for (const marker of primaryAll) {
-      deduped.set(`${normalizeBiomarkerName(marker.name)}:${marker.unit}`, marker);
+      deduped.set(`${normalizeBiomarkerName(marker.name, marker.unit)}:${marker.unit}`, marker);
     }
     merged.all = Array.from(deduped.values());
   }

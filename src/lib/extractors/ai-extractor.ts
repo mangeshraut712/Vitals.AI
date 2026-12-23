@@ -336,8 +336,27 @@ const DIFFERENTIAL_KEYS: Record<string, { percent: string; absolute: string }> =
 };
 
 const ABSOLUTE_CELL_KEYS = new Set(['lymphocytes', 'neutrophils', 'monocytes']);
+const UNIT_GATED_GLUCOSE_ALIASES = new Set([
+  'fasting blood sugar',
+  'fasting blood glucose',
+  'fasting plasma glucose',
+  'blood glucose',
+  'plasma glucose',
+]);
 
-function resolveMappedKey(mappedKey: string, name: string, unit: string): string {
+function isGlucoseMgDl(unit: string): boolean {
+  const compact = unit.toLowerCase().replace(/\s+/g, '');
+  return compact === 'mg/dl' || compact === 'mgdl';
+}
+
+function resolveMappedKey(mappedKey: string, name: string, unit: string): string | undefined {
+  if (
+    mappedKey === 'glucose' &&
+    UNIT_GATED_GLUCOSE_ALIASES.has(name) &&
+    !isGlucoseMgDl(unit)
+  ) {
+    return undefined;
+  }
   const pair = DIFFERENTIAL_KEYS[mappedKey];
   if (!pair) return mappedKey;
   if (unit.includes('%') || name.includes('%')) return pair.percent;
@@ -384,7 +403,7 @@ export function mapAiBiomarkers(
     const key = NAME_TO_KEY[normalizedName];
     if (!key) return marker;
     const target = resolveMappedKey(key, normalizedName, marker.unit);
-    if (!ABSOLUTE_CELL_KEYS.has(target)) return marker;
+    if (!target || !ABSOLUTE_CELL_KEYS.has(target)) return marker;
     const canonical = canonicalAbsoluteCellCount(marker.value, marker.unit);
     if (canonical.value === marker.value && canonical.unit === marker.unit) return marker;
     return { ...marker, value: canonical.value, unit: canonical.unit };
@@ -401,6 +420,7 @@ export function mapAiBiomarkers(
     if (!key) continue;
 
     const target = resolveMappedKey(key, normalizedName, marker.unit);
+    if (!target) continue;
     (extracted as Record<string, unknown>)[target] = marker.value;
   }
 

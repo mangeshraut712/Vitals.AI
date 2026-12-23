@@ -312,9 +312,31 @@ const NAME_TO_ID: Record<string, string> = {
 /**
  * Normalize a biomarker name to our standard ID
  */
-export function normalizeBiomarkerName(name: string): string {
+const UNIT_GATED_GLUCOSE_ALIASES = new Set([
+  'fasting blood sugar',
+  'fasting blood glucose',
+  'fasting plasma glucose',
+  'blood glucose',
+  'plasma glucose',
+]);
+
+function isGlucoseMgDl(unit: string): boolean {
+  const compact = unit.toLowerCase().replace(/\s+/g, '');
+  return compact === 'mg/dl' || compact === 'mgdl';
+}
+
+export function normalizeBiomarkerName(name: string, unit?: string): string {
   const normalized = name.toLowerCase().trim();
-  return NAME_TO_ID[normalized] ?? normalized.replace(/[^a-z0-9]/g, '_');
+  const mapped = NAME_TO_ID[normalized] ?? normalized.replace(/[^a-z0-9]/g, '_');
+  if (
+    mapped === 'glucose' &&
+    UNIT_GATED_GLUCOSE_ALIASES.has(normalized) &&
+    unit !== undefined &&
+    !isGlucoseMgDl(unit)
+  ) {
+    return normalized.replace(/[^a-z0-9]/g, '_');
+  }
+  return mapped;
 }
 
 /**
