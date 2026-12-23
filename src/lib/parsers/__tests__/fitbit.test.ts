@@ -110,6 +110,25 @@ describe('convertFitbitToActivity', () => {
     ]);
   });
 
+  it('ignores blank Fitbit step samples instead of storing them as zero', () => {
+    const rows = convertFitbitToActivity({
+      sleeps: [],
+      restingHeartRates: [],
+      hrvRecords: [],
+      steps: [
+        { dateTime: '2024-01-18', value: '' },
+        { dateTime: '2024-01-18', value: '   ' },
+        { dateTime: '2024-01-19', value: '' },
+        { dateTime: '2024-01-19', value: 250 },
+      ],
+      activities: [],
+      dateRange: { start: null, end: null },
+    });
+
+    expect(rows.find((row) => row.date === '2024-01-18')).toBeUndefined();
+    expect(rows).toEqual([expect.objectContaining({ date: '2024-01-19', steps: 250 })]);
+  });
+
   it('falls back to deep RMSSD when the daily value is missing', () => {
     const [row] = convertFitbitToActivity({
       sleeps: [sleep('2024-02-01', 360)],
