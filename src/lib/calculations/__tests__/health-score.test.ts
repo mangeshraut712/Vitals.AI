@@ -21,6 +21,14 @@ describe('calculateHealthScore', () => {
     expect(result.score).toBe(40);
   });
 
+  it('scores HbA1c at the prediabetes cutoff as out of range', () => {
+    const result = calculateHealthScore({ hba1c: 5.7 }, null, []);
+
+    expect(result.breakdown.outOfRangeCount).toBe(1);
+    expect(result.breakdown.normalCount).toBe(0);
+    expect(result.breakdown.biomarkerScore).toBe(0);
+  });
+
   it('does not treat missing wearable zeros as measured HRV or resting heart rate', () => {
     const result = calculateHealthScore(
       {},

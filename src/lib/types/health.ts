@@ -11,6 +11,11 @@ export interface BiomarkerInfo {
 export interface ReferenceRange {
   optimal?: { min?: number; max?: number };
   normal?: { min?: number; max?: number };
+  /**
+   * Inclusive clinical cutoff. Values at or above this skip the 10%
+   * borderline buffer and classify as out of range.
+   */
+  outOfRangeAtOrAbove?: number;
   unit: string;
   displayName: string;
 }
@@ -108,6 +113,8 @@ export const BIOMARKER_REFERENCES: Record<string, ReferenceRange> = {
   hba1c: {
     optimal: { max: 5.2 },
     normal: { max: 5.7 },
+    // ADA prediabetes starts at 5.7%, so the cutoff itself is out of range.
+    outOfRangeAtOrAbove: 5.7,
     unit: '%',
     displayName: 'HbA1c',
   },
@@ -186,6 +193,10 @@ export function getBiomarkerStatus(
       (optimal.min === undefined || value >= optimal.min) &&
       (optimal.max === undefined || value <= optimal.max);
     if (inOptimal) return 'optimal';
+  }
+
+  if (ref.outOfRangeAtOrAbove !== undefined && value >= ref.outOfRangeAtOrAbove) {
+    return 'out_of_range';
   }
 
   // Check normal range
