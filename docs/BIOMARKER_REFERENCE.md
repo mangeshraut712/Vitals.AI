@@ -31,6 +31,8 @@ Every biomarker MUST be classified into exactly ONE of:
 | HbA1c = 5.2% | **Optimal** (within 4.5-5.25) |
 | Value exactly at upper limit | **Out of Range** (use > not ≥ for normal) |
 | Value exactly at optimal boundary | Include in Optimal |
+| Value outside the standard lab range | **Out of Range**, even if a one-sided optimal bound would include it |
+| Non-finite reading (`NaN`, `Infinity`) | **Out of Range** |
 
 ### Direction Interpretation
 | Direction | Optimal Logic |
@@ -144,10 +146,10 @@ Every biomarker MUST be classified into exactly ONE of:
 
 | # | Biomarker | Aliases | Units | Standard Range | Optimal Range | Direction |
 |---|-----------|---------|-------|----------------|---------------|-----------|
-| 33 | AST | SGOT, Aspartate Aminotransferase | U/L | 10-40 | <20 | Lower ↓ |
+| 33 | AST | SGOT, Aspartate Aminotransferase | U/L | 10-40 | 10-20 | Lower ↓ |
 | 34 | ALT | SGPT, Alanine Aminotransferase | U/L | <45 (M), <40 (F) | <20 | Lower ↓ |
 | 35 | GGT | Gamma-GT, γ-Glutamyl Transferase | U/L | <50 (M), <35 (F) | <25 | Lower ↓ |
-| 36 | ALP | Alkaline Phosphatase | U/L | 45-115 | 44-100 | Mid-range ⟷ |
+| 36 | ALP | Alkaline Phosphatase | U/L | 45-115 | 45-100 | Mid-range ⟷ |
 | 37 | Total Bilirubin | Bilirubin | mg/dL | 0.1-1.2 | 0.1-1.0 | Lower ↓ |
 | 38 | Direct Bilirubin | Conjugated Bilirubin | mg/dL | 0.0-0.3 | 0.0-0.2 | Lower ↓ |
 | 39 | Indirect Bilirubin | Unconjugated Bilirubin | mg/dL | 0.1-0.9 | 0.1-0.8 | Lower ↓ |
@@ -176,7 +178,7 @@ Every biomarker MUST be classified into exactly ONE of:
 | 50 | eGFR | Estimated GFR, EGFR | mL/min/1.73m² | >60 | ≥90 | Higher ↑ |
 | 51 | Cystatin C | | mg/L | 0.5-1.0 | 0.6-0.9 | Lower ↓ |
 | 52 | BUN/Creatinine | Urea-to-Creatinine Ratio | ratio | 10-20 | 12-16 | Mid-range ⟷ |
-| 53 | Uric Acid | | mg/dL | 3.4-7.0 (M), 2.4-6.0 (F) | <5.0 (M), <4.0 (F) | Lower ↓ |
+| 53 | Uric Acid | | mg/dL | 3.4-7.0 (M), 2.4-6.0 (F) | 3.4-5.0 (M), <4.0 (F) | Lower ↓ |
 
 ---
 
@@ -202,10 +204,10 @@ Every biomarker MUST be classified into exactly ONE of:
 
 | # | Biomarker | Aliases | Units | Standard Range | Optimal Range | Direction |
 |---|-----------|---------|-------|----------------|---------------|-----------|
-| 60 | RBC | Red Blood Cells, Red Blood Cell Count | million/µL | 4.6-6.2 (M), 4.2-5.4 (F) | 4.4-4.9 (M), 4.0-4.5 (F) | Mid-range ⟷ |
+| 60 | RBC | Red Blood Cells, Red Blood Cell Count | million/µL | 4.6-6.2 (M), 4.2-5.4 (F) | 4.6-4.9 (M), 4.2-4.5 (F) | Mid-range ⟷ |
 | 61 | WBC | White Blood Cells, White Blood Cell Count | ×10³/µL | 4.5-11.0 | 5.0-8.0 | Mid-range ⟷ |
 | 62 | Hemoglobin | Hgb, HGB | g/dL | 13.8-17.2 (M), 12.1-15.1 (F) | 14.0-15.0 (M), 13.5-14.5 (F) | Mid-range ⟷ |
-| 63 | Hematocrit | Hct, HCT | % | 40-54 (M), 36-48 (F) | 39-45 (M), 37-44 (F) | Mid-range ⟷ |
+| 63 | Hematocrit | Hct, HCT | % | 40-54 (M), 36-48 (F) | 40-45 (M), 37-44 (F) | Mid-range ⟷ |
 | 64 | MCV | Mean Cell Volume, Mean Corpuscular Volume | fL | 80-100 | 85-92 | Mid-range ⟷ |
 | 65 | MCH | Mean Cell Hemoglobin, Mean Corpuscular Hemoglobin | pg | 27-33 | 28-32 | Mid-range ⟷ |
 | 66 | MCHC | Mean Corpuscular Hemoglobin Concentration | g/dL | 32-36 | 32-35 | Mid-range ⟷ |
@@ -332,7 +334,7 @@ PLR = (Platelets × 1000) / Lymphocytes_Abs
 | # | Ratio | Formula | Optimal | Concerning |
 |---|-------|---------|---------|------------|
 | 109 | FT3/rT3 Ratio | `Free T3 (pg/mL) ÷ Reverse T3 (ng/dL)` | >0.20 | <0.20 (poor conversion) |
-| 110 | Free T4 Index | `T3 Uptake × Total T4` | 1.5-4.5 | outside range |
+| 110 | Free T4 Index | `T3 Uptake × Total T4` | 1.5-3.8 | outside range |
 
 ---
 
@@ -342,7 +344,7 @@ PLR = (Platelets × 1000) / Lymphocytes_Abs
 |---|-----------|---------|-------|----------------|---------------|-----------|
 | 111 | hs-CRP | High-Sensitivity CRP, CRP | mg/L | 0-3.0 | <0.5 (functional); <1.0 (AHA) | Lower ↓ |
 | 112 | ESR | Sed Rate, Erythrocyte Sedimentation Rate | mm/hr | 0-20 (varies) | <10 (M), <15 (F) | Lower ↓ |
-| 113 | Homocysteine | | µmol/L | 5-15 | <7 (Function); 6-8 (Attia) | Lower ↓ |
+| 113 | Homocysteine | | µmol/L | 5-15 | 5-7 (Function); 6-8 (Attia) | Lower ↓ |
 | 114 | Fibrinogen | | mg/dL | 200-400 | 200-300 | Lower ↓ |
 | 115 | IL-6 | Interleukin-6 | pg/mL | <5 | <2 | Lower ↓ |
 | 116 | TNF-alpha | Tumor Necrosis Factor | pg/mL | <8.1 | <2 | Lower ↓ |
@@ -354,9 +356,9 @@ PLR = (Platelets × 1000) / Lymphocytes_Abs
 | # | Biomarker | Aliases | Units | Standard Range | Optimal Range | Direction |
 |---|-----------|---------|-------|----------------|---------------|-----------|
 | 117 | Vitamin D | 25-OH Vitamin D, Vitamin D 25-OH, 25-Hydroxyvitamin D | ng/mL | 30-100 | 40-60 (consensus); 60-80 (functional) | Higher ↑ |
-| 118 | Vitamin B12 | B12, Cobalamin | pg/mL | 200-900 | 450-2000 | Higher ↑ |
-| 119 | Folate | Folic Acid | ng/mL | 3-20 | >8 serum; >400 RBC | Higher ↑ |
-| 120 | MMA | Methylmalonic Acid (B12 functional) | nmol/L | 70-378 | <260 | Lower ↓ |
+| 118 | Vitamin B12 | B12, Cobalamin | pg/mL | 200-900 | 450-900 | Higher ↑ |
+| 119 | Folate | Folic Acid | ng/mL | 3-20 | 8-20 serum; >400 RBC | Higher ↑ |
+| 120 | MMA | Methylmalonic Acid (B12 functional) | nmol/L | 70-378 | 70-260 | Lower ↓ |
 | 121 | Vitamin B6 | Pyridoxine | ng/mL | 5-50 | 20-50 | Mid-upper ↑ |
 
 ---
@@ -366,13 +368,13 @@ PLR = (Platelets × 1000) / Lymphocytes_Abs
 | # | Biomarker | Units | Standard Range | Optimal Range | Direction |
 |---|-----------|-------|----------------|---------------|-----------|
 | 122 | Magnesium RBC | mg/dL | 4.2-6.8 | 5.5-6.5 (upper half) | Higher ↑ |
-| 123 | Serum Magnesium | mg/dL | 1.7-2.4 | ≥2.0 | Higher ↑ |
+| 123 | Serum Magnesium | mg/dL | 1.7-2.4 | 2.0-2.4 | Higher ↑ |
 | 124 | Zinc | µg/dL | 60-130 | 80-120 | Mid-range ⟷ |
 | 125 | Selenium | µg/L | 70-150 | 110-150 | Mid-upper ↑ |
 | 126 | Copper | µg/dL | 70-140 | 80-120 | Mid-range ⟷ |
 | 127 | Copper/Zinc Ratio | ratio | — | 0.7-1.0 | Balanced ⟷ |
-| 128 | Omega-3 Index | % | 4-5 (avg US) | 8-12% (cardioprotective) | Higher ↑ |
-| 129 | Omega-6/Omega-3 | ratio | 15:1-20:1 (Western) | 2:1 to 4:1 | Lower ↓ |
+| 128 | Omega-3 Index | % | 4-12 (4-5 avg US; 8-12 cardioprotective) | 8-12% (cardioprotective) | Higher ↑ |
+| 129 | Omega-6/Omega-3 | ratio | 2:1-20:1 (2:1-4:1 optimal; 15:1-20:1 Western) | 2:1 to 4:1 | Lower ↓ |
 
 ---
 
@@ -387,10 +389,10 @@ PLR = (Platelets × 1000) / Lymphocytes_Abs
 | 134 | Estradiol (Male) | E2 | pg/mL | 10-40 | 20-30; T:E2 ratio 10:1-15:1 | Mid-range ⟷ |
 | 135 | DHEA-S | DHEA Sulfate | µg/dL | Age-dependent | Upper half for age | Higher ↑ |
 | 136 | Cortisol (AM) | | µg/dL | 6-23 | 10-18 | Mid-range ⟷ |
-| 137 | IGF-1 | | ng/mL | 101-267 | <175 (longevity); >80 (elderly) | Context ⟷ |
-| 138 | Prolactin | | ng/mL | 2-18 | <10 | Lower ↓ |
+| 137 | IGF-1 | | ng/mL | 101-267 | 101-175 (longevity); >80 (elderly) | Context ⟷ |
+| 138 | Prolactin | | ng/mL | 2-18 | 2-10 | Lower ↓ |
 | 139 | LH | Luteinizing Hormone | mIU/mL | 1.5-9.3 | 2-8 | Mid-range ⟷ |
-| 140 | FSH | Follicle Stimulating Hormone | mIU/mL | 1.5-12.4 | 1-8 | Mid-range ⟷ |
+| 140 | FSH | Follicle Stimulating Hormone | mIU/mL | 1.5-12.4 | 1.5-8 | Mid-range ⟷ |
 
 ---
 
@@ -401,7 +403,7 @@ PLR = (Platelets × 1000) / Lymphocytes_Abs
 | 141 | Estradiol (Follicular) | pg/mL | 20-150 | — | Days 1-5 |
 | 142 | Estradiol (Ovulation) | pg/mL | 150-750 | — | Day 14 peak |
 | 143 | Estradiol (Luteal) | pg/mL | 30-450 | — | Days 15-28 |
-| 144 | Progesterone (Luteal) | ng/mL | 5-20 | >10 (Day 21 fertility) | Mid-luteal |
+| 144 | Progesterone (Luteal) | ng/mL | 5-20 | 10-20 (Day 21 fertility) | Mid-luteal |
 | 145 | AMH | ng/mL | Age-dependent | See age table | Higher ↑ (fertility) |
 | 146 | Total Testosterone (F) | ng/dL | 2-45 | 35-45 | Mid-upper ↑ |
 | 147 | Free Testosterone (F) | pg/mL | 0.10-6.4 | 3.25-4.6 | Mid-upper ↑ |

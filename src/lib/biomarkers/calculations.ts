@@ -614,20 +614,18 @@ export function getBiomarkerStatus(
 ): 'optimal' | 'normal' | 'borderline' | 'out_of_range' {
   const ref = BIOMARKER_REFERENCES[id];
   if (!ref) return 'normal';
+  if (!Number.isFinite(value)) return 'out_of_range';
 
   const { optimalRange, standardRange, direction } = ref;
+  const inOptimal = optimalRange ? isInRange(value, optimalRange) : false;
+  const inStandard = standardRange ? isInRange(value, standardRange) : true;
 
-  // Check optimal range
-  if (optimalRange) {
-    const inOptimal = isInRange(value, optimalRange);
-    if (inOptimal) return 'optimal';
-  }
+  // Optimal is a longevity subset of the lab range. A reading outside the
+  // standard range is never optimal, even if a one-sided optimal bound is wider.
+  if (optimalRange && inOptimal && inStandard) return 'optimal';
 
   // Check standard range
-  if (standardRange) {
-    const inStandard = isInRange(value, standardRange);
-    if (!inStandard) return 'out_of_range';
-  }
+  if (standardRange && !inStandard) return 'out_of_range';
 
   // Determine if borderline (within standard but outside optimal)
   if (optimalRange && standardRange) {
@@ -652,6 +650,7 @@ export function getBiomarkerStatus(
 }
 
 function isInRange(value: number, range: { min?: number; max?: number }): boolean {
+  if (!Number.isFinite(value)) return false;
   if (range.min !== undefined && value < range.min) return false;
   if (range.max !== undefined && value > range.max) return false;
   return true;

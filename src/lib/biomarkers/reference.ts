@@ -401,7 +401,7 @@ export const BIOMARKER_REFERENCES: Record<string, BiomarkerReference> = {
     category: 'liver',
     unit: 'U/L',
     standardRange: { min: 10, max: 40 },
-    optimalRange: { max: 20 },
+    optimalRange: { min: 10, max: 20 },
     direction: 'lower',
   },
   alt: {
@@ -428,7 +428,7 @@ export const BIOMARKER_REFERENCES: Record<string, BiomarkerReference> = {
     category: 'liver',
     unit: 'U/L',
     standardRange: { min: 45, max: 115 },
-    optimalRange: { min: 44, max: 100 },
+    optimalRange: { min: 45, max: 100 },
     direction: 'mid-range',
   },
   totalBilirubin: {
@@ -550,9 +550,9 @@ export const BIOMARKER_REFERENCES: Record<string, BiomarkerReference> = {
     category: 'kidney',
     unit: 'mg/dL',
     standardRange: { min: 3.4, max: 7.0 },
-    optimalRange: { max: 5.0 },
+    optimalRange: { min: 3.4, max: 5.0 },
     direction: 'lower',
-    maleOptimal: { max: 5.0 },
+    maleOptimal: { min: 3.4, max: 5.0 },
     femaleOptimal: { max: 4.0 },
   },
 
@@ -565,10 +565,10 @@ export const BIOMARKER_REFERENCES: Record<string, BiomarkerReference> = {
     category: 'cbc',
     unit: 'million/µL',
     standardRange: { min: 4.6, max: 6.2 },
-    optimalRange: { min: 4.4, max: 4.9 },
+    optimalRange: { min: 4.6, max: 4.9 },
     direction: 'mid-range',
-    maleOptimal: { min: 4.4, max: 4.9 },
-    femaleOptimal: { min: 4.0, max: 4.5 },
+    maleOptimal: { min: 4.6, max: 4.9 },
+    femaleOptimal: { min: 4.2, max: 4.5 },
   },
   wbc: {
     id: 'wbc',
@@ -596,9 +596,9 @@ export const BIOMARKER_REFERENCES: Record<string, BiomarkerReference> = {
     category: 'cbc',
     unit: '%',
     standardRange: { min: 40, max: 54 },
-    optimalRange: { min: 39, max: 45 },
+    optimalRange: { min: 40, max: 45 },
     direction: 'mid-range',
-    maleOptimal: { min: 39, max: 45 },
+    maleOptimal: { min: 40, max: 45 },
     femaleOptimal: { min: 37, max: 44 },
   },
   mcv: {
@@ -962,7 +962,7 @@ export const BIOMARKER_REFERENCES: Record<string, BiomarkerReference> = {
     category: 'thyroid',
     unit: 'index',
     standardRange: { min: 1.4, max: 3.8 },
-    optimalRange: { min: 1.5, max: 4.5 },
+    optimalRange: { min: 1.5, max: 3.8 },
     direction: 'mid-range',
   },
 
@@ -1044,7 +1044,7 @@ export const BIOMARKER_REFERENCES: Record<string, BiomarkerReference> = {
     category: 'inflammation',
     unit: 'µmol/L',
     standardRange: { min: 5, max: 15 },
-    optimalRange: { max: 7 }, // Function: <7, Attia: 6-8
+    optimalRange: { min: 5, max: 7 }, // Function: <7, Attia: 6-8
     direction: 'lower',
   },
   fibrinogen: {
@@ -1093,7 +1093,7 @@ export const BIOMARKER_REFERENCES: Record<string, BiomarkerReference> = {
     category: 'vitamins',
     unit: 'pg/mL',
     standardRange: { min: 200, max: 900 },
-    optimalRange: { min: 450, max: 2000 },
+    optimalRange: { min: 450, max: 900 },
     direction: 'higher',
   },
   folate: {
@@ -1102,7 +1102,7 @@ export const BIOMARKER_REFERENCES: Record<string, BiomarkerReference> = {
     category: 'vitamins',
     unit: 'ng/mL',
     standardRange: { min: 3, max: 20 },
-    optimalRange: { min: 8 },
+    optimalRange: { min: 8, max: 20 },
     direction: 'higher',
   },
   mma: {
@@ -1111,7 +1111,7 @@ export const BIOMARKER_REFERENCES: Record<string, BiomarkerReference> = {
     category: 'vitamins',
     unit: 'nmol/L',
     standardRange: { min: 70, max: 378 },
-    optimalRange: { max: 260 },
+    optimalRange: { min: 70, max: 260 },
     direction: 'lower',
   },
   vitaminB6: {
@@ -1142,7 +1142,7 @@ export const BIOMARKER_REFERENCES: Record<string, BiomarkerReference> = {
     category: 'minerals',
     unit: 'mg/dL',
     standardRange: { min: 1.7, max: 2.4 },
-    optimalRange: { min: 2.0 },
+    optimalRange: { min: 2.0, max: 2.4 },
     direction: 'higher',
   },
   zinc: {
@@ -1188,7 +1188,9 @@ export const BIOMARKER_REFERENCES: Record<string, BiomarkerReference> = {
     name: 'Omega-3 Index',
     category: 'minerals',
     unit: '%',
-    standardRange: { min: 4, max: 5 },
+    // 4-5 is the US average, not a lab ceiling. Keep the cardioprotective
+    // optimal band inside the classified range so 8-12% is not out of range.
+    standardRange: { min: 4, max: 12 },
     optimalRange: { min: 8, max: 12 },
     direction: 'higher',
   },
@@ -1197,7 +1199,9 @@ export const BIOMARKER_REFERENCES: Record<string, BiomarkerReference> = {
     name: 'Omega-6/Omega-3 Ratio',
     category: 'minerals',
     unit: 'ratio',
-    standardRange: { min: 15, max: 20 },
+    // 15-20 is a Western average. Keep the optimal 2-4 band inside the
+    // classified range so a low ratio is not treated as out of range.
+    standardRange: { min: 2, max: 20 },
     optimalRange: { min: 2, max: 4 },
     direction: 'lower',
   },
@@ -1247,7 +1251,7 @@ export const BIOMARKER_REFERENCES: Record<string, BiomarkerReference> = {
     category: 'male-hormones',
     unit: 'µg/dL',
     standardRange: { min: 160, max: 449 }, // Age 20-40 male
-    optimalRange: { min: 300, max: 450 },
+    optimalRange: { min: 300, max: 449 },
     direction: 'higher',
   },
   cortisolAm: {
@@ -1265,7 +1269,7 @@ export const BIOMARKER_REFERENCES: Record<string, BiomarkerReference> = {
     category: 'male-hormones',
     unit: 'ng/mL',
     standardRange: { min: 101, max: 267 },
-    optimalRange: { max: 175 }, // For longevity
+    optimalRange: { min: 101, max: 175 }, // For longevity
     direction: 'context',
   },
   prolactin: {
@@ -1274,7 +1278,7 @@ export const BIOMARKER_REFERENCES: Record<string, BiomarkerReference> = {
     category: 'male-hormones',
     unit: 'ng/mL',
     standardRange: { min: 2, max: 18 },
-    optimalRange: { max: 10 },
+    optimalRange: { min: 2, max: 10 },
     direction: 'lower',
   },
   lh: {
@@ -1292,7 +1296,7 @@ export const BIOMARKER_REFERENCES: Record<string, BiomarkerReference> = {
     category: 'male-hormones',
     unit: 'mIU/mL',
     standardRange: { min: 1.5, max: 12.4 },
-    optimalRange: { min: 1, max: 8 },
+    optimalRange: { min: 1.5, max: 8 },
     direction: 'mid-range',
   },
   freeAndrogenIndex: {
@@ -1324,7 +1328,7 @@ export const BIOMARKER_REFERENCES: Record<string, BiomarkerReference> = {
     category: 'female-hormones',
     unit: 'ng/mL',
     standardRange: { min: 5, max: 20 },
-    optimalRange: { min: 10 },
+    optimalRange: { min: 10, max: 20 },
     direction: 'higher',
   },
   amh: {
