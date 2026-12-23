@@ -52,6 +52,43 @@ describe('calculateHealthScore', () => {
     expect(result.breakdown.biomarkerScore).toBe(0);
   });
 
+  it('scores an unflagged lab-normal HbA1c of 5.7 as out of range', () => {
+    const result = calculateHealthScore(
+      {
+        hba1c: 5.7,
+        all: [{ name: 'Hemoglobin A1c', value: 5.7, unit: '%', status: 'normal' }],
+      },
+      null,
+      []
+    );
+
+    expect(result.breakdown.outOfRangeCount).toBe(1);
+    expect(result.breakdown.normalCount).toBe(0);
+    expect(result.breakdown.biomarkerScore).toBe(0);
+  });
+
+  it('scores an unflagged HbA1c of 5.7 as out of range and keeps 5.6 normal', () => {
+    const cutoff = calculateHealthScore(
+      {
+        all: [{ name: 'HbA1c', value: 5.7, unit: '%' }],
+      },
+      null,
+      []
+    );
+    const below = calculateHealthScore(
+      {
+        all: [{ name: 'A1C', value: 5.6, unit: '%', status: 'normal' }],
+      },
+      null,
+      []
+    );
+
+    expect(cutoff.breakdown.outOfRangeCount).toBe(1);
+    expect(cutoff.breakdown.normalCount).toBe(0);
+    expect(below.breakdown.normalCount).toBe(1);
+    expect(below.breakdown.outOfRangeCount).toBe(0);
+  });
+
   it('does not apply the mg/dL glucose cutoff to other units, urine rows, or unrelated markers', () => {
     const mmol = calculateHealthScore(
       {
@@ -99,6 +136,28 @@ describe('calculateHealthScore', () => {
     expect(fastingAlias.breakdown.normalCount).toBe(0);
     expect(fastingBloodGlucose.breakdown.outOfRangeCount).toBe(1);
     expect(fastingBloodGlucose.breakdown.normalCount).toBe(0);
+  });
+
+  it('does not apply the percent HbA1c cutoff to mmol/mol rows or unrelated markers', () => {
+    const mmolMol = calculateHealthScore(
+      {
+        all: [{ name: 'Hemoglobin A1c', value: 39, unit: 'mmol/mol', status: 'normal' }],
+      },
+      null,
+      []
+    );
+    const glycohemoglobin = calculateHealthScore(
+      {
+        all: [{ name: 'Glycohemoglobin', value: 5.7, unit: '%', status: 'normal' }],
+      },
+      null,
+      []
+    );
+
+    expect(mmolMol.breakdown.normalCount).toBe(1);
+    expect(mmolMol.breakdown.outOfRangeCount).toBe(0);
+    expect(glycohemoglobin.breakdown.outOfRangeCount).toBe(1);
+    expect(glycohemoglobin.breakdown.normalCount).toBe(0);
   });
 
   it('does not score a below-range WBC as optimal', () => {

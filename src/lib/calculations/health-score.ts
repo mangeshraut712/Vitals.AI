@@ -75,6 +75,28 @@ function isUnflaggedBloodGlucoseCutoff(marker: DynamicBiomarker): boolean {
   return marker.value >= 100;
 }
 
+const HBA1C_NAMES = new Set([
+  'hba1c',
+  'hb a1c',
+  'hemoglobin a1c',
+  'haemoglobin a1c',
+  'a1c',
+  'glycohemoglobin',
+  'glycated hemoglobin',
+  'glycated haemoglobin',
+]);
+
+function isHba1cPercent(unit: string): boolean {
+  const compact = compactUnit(unit);
+  return compact === '%' || compact === 'percent';
+}
+
+function isUnflaggedHba1cCutoff(marker: DynamicBiomarker): boolean {
+  if (!HBA1C_NAMES.has(marker.name.toLowerCase().trim())) return false;
+  if (!isHba1cPercent(marker.unit)) return false;
+  return marker.value >= 5.7;
+}
+
 /**
  * Calculate biomarker score (0-100)
  * Optimal = 100 points, Normal = 60 points, Out of range = 0 points
@@ -104,6 +126,9 @@ function calculateBiomarkerScore(biomarkers: ExtractedBiomarkers): {
         outOfRangeCount++;
       } else if (isUnflaggedBloodGlucoseCutoff(marker)) {
         // Lab flags can miss the inclusive ADA cutoff of 100 mg/dL.
+        outOfRangeCount++;
+      } else if (isUnflaggedHba1cCutoff(marker)) {
+        // Lab flags can miss the inclusive ADA cutoff of 5.7%.
         outOfRangeCount++;
       } else {
         // Lab "normal" and unflagged rows are not the same as an optimal range.
