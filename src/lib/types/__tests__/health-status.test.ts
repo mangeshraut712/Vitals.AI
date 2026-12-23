@@ -50,4 +50,12 @@ describe('getBiomarkerStatus', () => {
     expect(getBiomarkerStatus('hba1c', 5.7)).toBe('out_of_range');
     expect(getBiomarkerStatus('hba1c', 6.5)).toBe('out_of_range');
   });
+
+  it('treats fasting glucose at the ADA prediabetes cutoff as out of range', () => {
+    expect(getBiomarkerStatus('glucose', 85)).toBe('optimal');
+    expect(getBiomarkerStatus('glucose', 99)).toBe('normal');
+    expect(getBiomarkerStatus('glucose', 100)).toBe('out_of_range');
+    expect(getBiomarkerStatus('glucose', 101)).toBe('out_of_range');
+    expect(getBiomarkerStatus('glucose', 126)).toBe('out_of_range');
+  });
 });

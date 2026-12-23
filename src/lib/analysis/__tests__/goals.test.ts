@@ -5,6 +5,20 @@ describe('generateGoals', () => {
   it('returns no goals for optimal or normal markers', () => {
     expect(generateGoals({ ldl: 60, hdl: 70, vitaminD: 55 } as never, null)).toEqual([]);
     expect(generateGoals({ ldl: 85 } as never, null)).toEqual([]);
+    expect(generateGoals({ glucose: 99 } as never, null)).toEqual([]);
+  });
+
+  it('creates a glucose goal at the ADA prediabetes cutoff', () => {
+    const goals = generateGoals({ glucose: 100 } as never, null);
+
+    expect(goals).toHaveLength(1);
+    expect(goals[0]).toMatchObject({
+      id: 'goal-glucose',
+      biomarkerKey: 'glucose',
+      currentValue: 100,
+      priority: 'high',
+      targetValue: '70-85 mg/dL',
+    });
   });
 
   it('builds a goal per out-of-range marker with a directional target', () => {

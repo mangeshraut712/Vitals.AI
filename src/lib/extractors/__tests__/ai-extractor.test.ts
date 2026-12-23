@@ -21,6 +21,28 @@ describe('mapAiBiomarkers', () => {
     expect(extracted.glucose).toBe(90);
   });
 
+  it('maps common fasting blood glucose labels onto the glucose key', () => {
+    expect(mapAiBiomarkers([{ name: 'Fasting Blood Glucose', value: 100, unit: 'mg/dL' }]).glucose).toBe(100);
+    expect(mapAiBiomarkers([{ name: 'Fasting Plasma Glucose', value: 100, unit: 'mg/dL' }]).glucose).toBe(100);
+    expect(mapAiBiomarkers([{ name: 'Fasting Blood Sugar', value: 100, unit: 'mg/dL' }]).glucose).toBe(100);
+  });
+
+  it('does not map mmol/L fasting plasma glucose onto the mg/dL glucose key', () => {
+    const extracted = mapAiBiomarkers([
+      { name: 'Fasting Plasma Glucose', value: 5.6, unit: 'mmol/L' },
+    ]);
+
+    expect(extracted.glucose).toBeUndefined();
+    expect(extracted.all?.[0]).toMatchObject({ name: 'Fasting Plasma Glucose', value: 5.6, unit: 'mmol/L' });
+  });
+
+  it('does not map mmol/L fasting glucose aliases onto the mg/dL glucose key', () => {
+    expect(mapAiBiomarkers([{ name: 'Fasting Glucose', value: 5.6, unit: 'mmol/L' }]).glucose).toBeUndefined();
+    expect(mapAiBiomarkers([{ name: 'Glucose, fasting', value: 5.6, unit: 'mmol/L' }]).glucose).toBeUndefined();
+    expect(mapAiBiomarkers([{ name: 'Glucose, serum', value: 5.6, unit: 'mmol/L' }]).glucose).toBeUndefined();
+    expect(mapAiBiomarkers([{ name: 'Fasting Glucose', value: 100, unit: 'mg/dL' }]).glucose).toBe(100);
+  });
+
   it('stores percent differentials on the percent keys, including bare neutrophil names', () => {
     const extracted = mapAiBiomarkers([
       { name: 'Lymphocytes', value: 32, unit: '%' },

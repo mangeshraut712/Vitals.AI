@@ -1,6 +1,6 @@
 import { averageMeasured } from '@/lib/activity/measured-values';
 import { getBiomarkerStatus, BIOMARKER_REFERENCES, type BiomarkerStatus } from '@/lib/types/health';
-import type { ExtractedBiomarkers } from '@/lib/extractors/biomarkers';
+import type { DynamicBiomarker, ExtractedBiomarkers } from '@/lib/extractors/biomarkers';
 import type { PhenoAgeResult } from '@/lib/calculations/phenoage';
 import type { ActivityData } from '@/lib/store/health-data';
 
@@ -35,6 +35,46 @@ function categorizeStatus(status: BiomarkerStatus): 'optimal' | 'normal' | 'outO
   return 'outOfRange';
 }
 
+const BLOOD_GLUCOSE_NAMES = new Set([
+  'glucose',
+  'fasting glucose',
+  'glucose, fasting',
+  'glucose, serum',
+  'blood sugar',
+  'fasting blood sugar',
+  'fasting blood glucose',
+  'fasting plasma glucose',
+  'blood glucose',
+  'plasma glucose',
+]);
+
+function compactUnit(unit: string): string {
+  return unit.toLowerCase().replace(/\s+/g, '');
+}
+
+function isBloodGlucoseMgDl(unit: string): boolean {
+  const compact = compactUnit(unit);
+  return compact === 'mg/dl' || compact === 'mgdl';
+}
+
+function isUrineGlucose(marker: DynamicBiomarker): boolean {
+  const name = marker.name.toLowerCase();
+  const category = marker.category?.toLowerCase() ?? '';
+  return (
+    name.includes('urine') ||
+    name.includes('urinalysis') ||
+    category.includes('urine') ||
+    category.includes('urinalysis')
+  );
+}
+
+function isUnflaggedBloodGlucoseCutoff(marker: DynamicBiomarker): boolean {
+  if (isUrineGlucose(marker)) return false;
+  if (!BLOOD_GLUCOSE_NAMES.has(marker.name.toLowerCase().trim())) return false;
+  if (!isBloodGlucoseMgDl(marker.unit)) return false;
+  return marker.value >= 100;
+}
+
 /**
  * Calculate biomarker score (0-100)
  * Optimal = 100 points, Normal = 60 points, Out of range = 0 points
@@ -61,6 +101,9 @@ function calculateBiomarkerScore(biomarkers: ExtractedBiomarkers): {
       if (typeof marker.value !== 'number' || !Number.isFinite(marker.value)) continue;
       total++;
       if (marker.status === 'high' || marker.status === 'low') {
+        outOfRangeCount++;
+      } else if (isUnflaggedBloodGlucoseCutoff(marker)) {
+        // Lab flags can miss the inclusive ADA cutoff of 100 mg/dL.
         outOfRangeCount++;
       } else {
         // Lab "normal" and unflagged rows are not the same as an optimal range.

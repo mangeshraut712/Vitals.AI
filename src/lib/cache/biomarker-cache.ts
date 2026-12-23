@@ -4,6 +4,8 @@
 
 import fs from 'fs';
 import path from 'path';
+import { calculateDerivedBiomarkers } from '@/lib/biomarkers/calculations';
+import { isGlucoseMgDl, isUnitGatedGlucoseAlias } from '@/lib/biomarkers/glucose-units';
 import { BIOMARKER_REFERENCES } from '@/lib/biomarkers/reference';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
@@ -60,6 +62,11 @@ const NAME_TO_ID: Record<string, string> = {
   'glucose, fasting': 'glucose',
   'fasting glucose': 'glucose',
   'glucose, serum': 'glucose',
+  'fasting blood sugar': 'glucose',
+  'fasting blood glucose': 'glucose',
+  'fasting plasma glucose': 'glucose',
+  'blood glucose': 'glucose',
+  'plasma glucose': 'glucose',
   'hba1c': 'hba1c',
   'hemoglobin a1c': 'hba1c',
   'glycohemoglobin': 'hba1c',
@@ -307,9 +314,129 @@ const NAME_TO_ID: Record<string, string> = {
 /**
  * Normalize a biomarker name to our standard ID
  */
-export function normalizeBiomarkerName(name: string): string {
+export function normalizeBiomarkerName(name: string, unit?: string): string {
   const normalized = name.toLowerCase().trim();
-  return NAME_TO_ID[normalized] ?? normalized.replace(/[^a-z0-9]/g, '_');
+  const mapped = NAME_TO_ID[normalized] ?? normalized.replace(/[^a-z0-9]/g, '_');
+  if (
+    mapped === 'glucose' &&
+    isUnitGatedGlucoseAlias(normalized) &&
+    unit !== undefined &&
+    !isGlucoseMgDl(unit)
+  ) {
+    return normalized.replace(/[^a-z0-9]/g, '_');
+  }
+  return mapped;
+}
+
+/**
+ * Promote cached fasting-glucose aliases to the glucose id and refresh
+ * derived markers when that remap changes the glucose input.
+ */
+function isUrineGlucoseCacheRow(marker: CachedBiomarker): boolean {
+  const name = marker.name.toLowerCase();
+  const category = marker.category?.toLowerCase() ?? '';
+  return (
+    name.includes('urine') ||
+    name.includes('urinalysis') ||
+    category.includes('urine') ||
+    category.includes('urinalysis')
+  );
+}
+
+function glucoseCacheRank(marker: CachedBiomarker, canonical: boolean): number {
+  if (isUrineGlucoseCacheRow(marker) || !isGlucoseMgDl(marker.unit)) return 0;
+  return canonical ? 2 : 1;
+}
+
+function displacedGlucoseId(marker: CachedBiomarker): string {
+  if (marker.id !== 'glucose') return marker.id;
+  const fallback = marker.name.toLowerCase().trim().replace(/[^a-z0-9]/g, '_') || 'glucose';
+  if (isUrineGlucoseCacheRow(marker)) return fallback === 'glucose' ? 'urine_glucose' : fallback;
+  if (!isGlucoseMgDl(marker.unit)) {
+    const unit = marker.unit.toLowerCase().replace(/[^a-z0-9]/g, '_') || 'unit';
+    return `glucose_${unit}`;
+  }
+  return fallback === 'glucose' ? 'glucose_alternate' : fallback;
+}
+
+function retainDisplacedGlucose(
+  measured: CachedBiomarker[],
+  seenIds: Set<string>,
+  displaced: CachedBiomarker
+): void {
+  const id = displacedGlucoseId(displaced);
+  if (id === 'glucose' || seenIds.has(id)) return;
+  seenIds.add(id);
+  measured.push({ ...displaced, id });
+}
+
+export function canonicalizeCachedBiomarkers(biomarkers: CachedBiomarker[]): CachedBiomarker[] {
+  let remappedGlucose = false;
+  const measured: CachedBiomarker[] = [];
+  const seenIds = new Set<string>();
+  let keptGlucoseCanonical = false;
+  let keptGlucoseSource: CachedBiomarker | undefined;
+
+  for (const biomarker of biomarkers) {
+    if (biomarker.source === 'calculated') continue;
+    const remappedId = normalizeBiomarkerName(biomarker.name, biomarker.unit);
+    const wasCanonicalGlucose = biomarker.id === 'glucose';
+    const keepGlucoseId =
+      remappedId === 'glucose' &&
+      !isUrineGlucoseCacheRow(biomarker) &&
+      isGlucoseMgDl(biomarker.unit);
+    let next = biomarker;
+    if (keepGlucoseId && biomarker.id !== 'glucose') {
+      next = { ...biomarker, id: 'glucose' };
+      remappedGlucose = true;
+    } else if (biomarker.id === 'glucose' && !keepGlucoseId) {
+      next = { ...biomarker, id: displacedGlucoseId(biomarker) };
+      remappedGlucose = true;
+    }
+
+    if (next.id === 'glucose' && seenIds.has('glucose')) {
+      const index = measured.findIndex((marker) => marker.id === 'glucose');
+      const current = index >= 0 ? measured[index] : undefined;
+      if (
+        current &&
+        glucoseCacheRank(next, wasCanonicalGlucose) > glucoseCacheRank(current, keptGlucoseCanonical)
+      ) {
+        if (keptGlucoseSource) retainDisplacedGlucose(measured, seenIds, keptGlucoseSource);
+        measured[index] = next;
+        keptGlucoseCanonical = wasCanonicalGlucose;
+        keptGlucoseSource = biomarker;
+      } else {
+        retainDisplacedGlucose(measured, seenIds, biomarker);
+      }
+      continue;
+    }
+
+    if (seenIds.has(next.id)) continue;
+    seenIds.add(next.id);
+    measured.push(next);
+    if (next.id === 'glucose') {
+      keptGlucoseCanonical = wasCanonicalGlucose;
+      keptGlucoseSource = biomarker;
+    }
+  }
+
+  if (!remappedGlucose) return biomarkers;
+
+  const rawValues: Record<string, number> = {};
+  for (const marker of measured) {
+    rawValues[marker.id] = marker.value;
+  }
+
+  const calculated = calculateDerivedBiomarkers(rawValues).map((marker) => ({
+    id: marker.id,
+    name: marker.name,
+    value: marker.value,
+    unit: marker.unit,
+    source: 'calculated' as const,
+    category: 'Calculated',
+  }));
+
+  return [...measured, ...calculated.filter((marker) => !seenIds.has(marker.id))];
 }
 
 /**
@@ -348,7 +475,10 @@ export function readCache(): BiomarkerCache | null {
       return null;
     }
 
-    return cache;
+    return {
+      ...cache,
+      biomarkers: canonicalizeCachedBiomarkers(cache.biomarkers),
+    };
   } catch (error) {
     console.error('[Cache] Error reading cache:', error);
     return null;

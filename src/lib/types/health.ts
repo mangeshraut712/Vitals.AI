@@ -37,6 +37,8 @@ export const BIOMARKER_REFERENCES: Record<string, ReferenceRange> = {
   glucose: {
     optimal: { min: 70, max: 85 },
     normal: { min: 70, max: 100 },
+    // ADA prediabetes starts at 100 mg/dL, so the cutoff itself is out of range.
+    outOfRangeAtOrAbove: 100,
     unit: 'mg/dL',
     displayName: 'Glucose',
   },
