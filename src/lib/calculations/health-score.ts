@@ -42,6 +42,10 @@ const BLOOD_GLUCOSE_NAMES = new Set([
   'glucose, serum',
   'blood sugar',
   'fasting blood sugar',
+  'fasting blood glucose',
+  'fasting plasma glucose',
+  'blood glucose',
+  'plasma glucose',
 ]);
 
 function compactUnit(unit: string): string {

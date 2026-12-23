@@ -81,6 +81,13 @@ describe('calculateHealthScore', () => {
       null,
       []
     );
+    const fastingBloodGlucose = calculateHealthScore(
+      {
+        all: [{ name: 'Fasting Blood Glucose', value: 100, unit: 'mg/dL', status: 'normal' }],
+      },
+      null,
+      []
+    );
 
     expect(mmol.breakdown.normalCount).toBe(1);
     expect(mmol.breakdown.outOfRangeCount).toBe(0);
@@ -90,6 +97,8 @@ describe('calculateHealthScore', () => {
     expect(crp.breakdown.outOfRangeCount).toBe(0);
     expect(fastingAlias.breakdown.outOfRangeCount).toBe(1);
     expect(fastingAlias.breakdown.normalCount).toBe(0);
+    expect(fastingBloodGlucose.breakdown.outOfRangeCount).toBe(1);
+    expect(fastingBloodGlucose.breakdown.normalCount).toBe(0);
   });
 
   it('does not score a below-range WBC as optimal', () => {
