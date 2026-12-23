@@ -38,6 +38,25 @@ import type {
   HealthEventSource,
 } from '@/lib/types/health-events';
 
+function isBloodGlucoseMgDlCacheRow(marker: {
+  name: string;
+  unit: string;
+  category?: string;
+}): boolean {
+  const name = marker.name.toLowerCase();
+  const category = marker.category?.toLowerCase() ?? '';
+  if (
+    name.includes('urine') ||
+    name.includes('urinalysis') ||
+    category.includes('urine') ||
+    category.includes('urinalysis')
+  ) {
+    return false;
+  }
+  const unit = marker.unit.toLowerCase().replace(/\s+/g, '');
+  return unit === 'mg/dl' || unit === 'mgdl';
+}
+
 export interface ActivityData {
   date: string;
   hrv: number;
@@ -457,12 +476,15 @@ class HealthDataStoreClass {
     patientAge?: number
   ): ExtractedBiomarkers {
     const absoluteIds = new Set(['lymphocytes', 'neutrophils', 'monocytes']);
+    const hasCanonicalGlucose = cached.some((biomarker) => biomarker.id === 'glucose');
     const normalized = cached.map((biomarker) => {
       const remappedId = normalizeBiomarkerName(biomarker.name, biomarker.unit);
-      const withId =
-        remappedId === 'glucose' && biomarker.id !== 'glucose'
-          ? { ...biomarker, id: 'glucose' }
-          : biomarker;
+      const canPromote =
+        !hasCanonicalGlucose &&
+        remappedId === 'glucose' &&
+        biomarker.id !== 'glucose' &&
+        isBloodGlucoseMgDlCacheRow(biomarker);
+      const withId = canPromote ? { ...biomarker, id: 'glucose' } : biomarker;
       if (!absoluteIds.has(withId.id)) return withId;
       const canonical = canonicalAbsoluteCellCount(withId.value, withId.unit);
       return { ...withId, value: canonical.value, unit: canonical.unit };
@@ -628,8 +650,17 @@ class HealthDataStoreClass {
     // Biomarker events: prefer explicit extracted biomarkers to preserve units/status context.
     if (this.data.biomarkers.all && this.data.biomarkers.all.length > 0) {
       this.data.biomarkers.all.forEach((marker, index) => {
-        const id = normalizeBiomarkerName(marker.name, marker.unit);
-        const status = getBiomarkerStatus(id, marker.value);
+        const mappedId = normalizeBiomarkerName(marker.name, marker.unit);
+        const id =
+          mappedId === 'glucose' && !isBloodGlucoseMgDlCacheRow(marker)
+            ? marker.name.toLowerCase().replace(/[^a-z0-9]/g, '_')
+            : mappedId;
+        const status =
+          mappedId === 'glucose' && !isBloodGlucoseMgDlCacheRow(marker)
+            ? marker.status === 'high' || marker.status === 'low'
+              ? 'out_of_range'
+              : 'normal'
+            : getBiomarkerStatus(id, marker.value);
         events.push({
           id: `biomarker:${id}:${index}:${bloodworkTime}`,
           domain: 'biomarker',

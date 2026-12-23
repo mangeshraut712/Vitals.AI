@@ -34,18 +34,21 @@ vi.mock('@/lib/extractors/body-comp', () => ({
   extractBodyComposition: vi.fn(() => ({})),
 }));
 
-vi.mock('@/lib/cache', () => ({
-  calculateFileHash: vi.fn(() => 'hash'),
-  readManifest: vi.fn(() => ({ files: {} })),
-  writeManifest: vi.fn(),
-  needsExtraction: vi.fn(() => false),
-  updateManifestEntry: vi.fn(),
-  readBiomarkerCache: vi.fn(),
-  writeBiomarkerCache: vi.fn(),
-  readBodyCompCache: vi.fn(),
-  writeBodyCompCache: vi.fn(),
-  normalizeBiomarkerName: (name: string) => name,
-}));
+vi.mock('@/lib/cache', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/cache')>('@/lib/cache');
+  return {
+    ...actual,
+    calculateFileHash: vi.fn(() => 'hash'),
+    readManifest: vi.fn(() => ({ files: {} })),
+    writeManifest: vi.fn(),
+    needsExtraction: vi.fn(() => false),
+    updateManifestEntry: vi.fn(),
+    readBiomarkerCache: vi.fn(),
+    writeBiomarkerCache: vi.fn(),
+    readBodyCompCache: vi.fn(),
+    writeBodyCompCache: vi.fn(),
+  };
+});
 
 import { readBiomarkerCache } from '@/lib/cache';
 import { getDataFiles } from '@/lib/files';
@@ -88,5 +91,91 @@ describe('cached absolute cell counts', () => {
 
     expect(biomarkers.lymphocytes).toBe(1800);
     expect(biomarkers.all?.[0]).toMatchObject({ value: 1800, unit: 'cells/uL' });
+  });
+
+  it('does not let a retained urine glucose row overwrite the blood mg/dL glucose key', async () => {
+    vi.mocked(getDataFiles).mockReturnValue([
+      {
+        name: 'labs.pdf',
+        type: 'bloodwork',
+        path: '/data/labs.pdf',
+        extension: '.pdf',
+      },
+    ]);
+    vi.mocked(readBiomarkerCache).mockReturnValue({
+      version: 1,
+      extractedAt: '2026-01-01T00:00:00.000Z',
+      sourceFile: 'labs.pdf',
+      sourceHash: 'hash',
+      patientAge: 35,
+      biomarkers: [
+        {
+          id: 'glucose',
+          name: 'Fasting Blood Glucose',
+          value: 100,
+          unit: 'mg/dL',
+          source: 'measured',
+        },
+        {
+          id: 'urine_glucose',
+          name: 'Glucose',
+          value: 20,
+          unit: 'mg/dL',
+          category: 'Urinalysis',
+          source: 'measured',
+        },
+      ],
+    });
+
+    const { HealthDataStore } = await import('../health-data');
+    await HealthDataStore.loadAllData();
+    const biomarkers = await HealthDataStore.getBiomarkers();
+    const events = await HealthDataStore.getHealthEvents({ limit: 10 });
+
+    expect(biomarkers.glucose).toBe(100);
+    expect(events.find((event) => event.metric === 'Glucose')?.status).not.toBe('out_of_range');
+  });
+
+  it('does not judge a retained mmol/L glucose row against the blood mg/dL range', async () => {
+    vi.mocked(getDataFiles).mockReturnValue([
+      {
+        name: 'labs.pdf',
+        type: 'bloodwork',
+        path: '/data/labs.pdf',
+        extension: '.pdf',
+      },
+    ]);
+    vi.mocked(readBiomarkerCache).mockReturnValue({
+      version: 1,
+      extractedAt: '2026-01-01T00:00:00.000Z',
+      sourceFile: 'labs.pdf',
+      sourceHash: 'hash',
+      patientAge: 35,
+      biomarkers: [
+        {
+          id: 'glucose',
+          name: 'Fasting Blood Glucose',
+          value: 100,
+          unit: 'mg/dL',
+          source: 'measured',
+        },
+        {
+          id: 'glucose_mmol_l',
+          name: 'Glucose',
+          value: 5.6,
+          unit: 'mmol/L',
+          source: 'measured',
+        },
+      ],
+    });
+
+    const { HealthDataStore } = await import('../health-data');
+    await HealthDataStore.loadAllData();
+    const biomarkers = await HealthDataStore.getBiomarkers();
+    const events = await HealthDataStore.getHealthEvents({ limit: 10 });
+    const mmolEvent = events.find((event) => event.unit === 'mmol/L');
+
+    expect(biomarkers.glucose).toBe(100);
+    expect(mmolEvent?.status).not.toBe('out_of_range');
   });
 });
