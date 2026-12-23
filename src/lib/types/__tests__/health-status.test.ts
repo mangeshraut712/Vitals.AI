@@ -1,7 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { getBiomarkerStatus } from '../health';
+import { BIOMARKER_REFERENCES, getBiomarkerStatus } from '../health';
+
+function rangeContains(
+  outer: { min?: number; max?: number },
+  inner: { min?: number; max?: number }
+): boolean {
+  if (inner.min !== undefined && outer.min !== undefined && inner.min < outer.min) return false;
+  if (inner.max !== undefined && outer.max !== undefined && inner.max > outer.max) return false;
+  if (inner.min === undefined && outer.min !== undefined) return false;
+  if (inner.max === undefined && outer.max !== undefined) return false;
+  return true;
+}
 
 describe('getBiomarkerStatus', () => {
+  it('keeps every optimal range inside the matching lab range', () => {
+    for (const [key, ref] of Object.entries(BIOMARKER_REFERENCES)) {
+      if (!ref.optimal || !ref.normal) continue;
+      expect(rangeContains(ref.normal, ref.optimal), key).toBe(true);
+    }
+  });
+
+  it('does not classify a below-range WBC or alkaline phosphatase as optimal', () => {
+    expect(getBiomarkerStatus('wbc', 4.2)).toBe('borderline');
+    expect(getBiomarkerStatus('wbc', 4.5)).toBe('optimal');
+    expect(getBiomarkerStatus('alkalinePhosphatase', 42)).toBe('borderline');
+    expect(getBiomarkerStatus('alkalinePhosphatase', 44)).toBe('optimal');
+  });
   it('treats one-sided low HDL as borderline before it is out of range', () => {
     expect(getBiomarkerStatus('hdl', 80)).toBe('optimal');
     expect(getBiomarkerStatus('hdl', 38)).toBe('borderline');

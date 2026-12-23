@@ -65,13 +65,15 @@ export const BIOMARKER_REFERENCES: Record<string, ReferenceRange> = {
     displayName: 'RDW',
   },
   alkalinePhosphatase: {
-    optimal: { min: 40, max: 70 },
+    // Keep the longevity floor inside the lab range so a low ALP cannot score as optimal.
+    optimal: { min: 44, max: 70 },
     normal: { min: 44, max: 147 },
     unit: 'U/L',
     displayName: 'Alk Phos',
   },
   wbc: {
-    optimal: { min: 4.0, max: 6.0 },
+    // Keep the longevity floor inside the lab range so leukopenia cannot score as optimal.
+    optimal: { min: 4.5, max: 6.0 },
     normal: { min: 4.5, max: 11.0 },
     unit: '10³/µL',
     displayName: 'WBC',
@@ -187,31 +189,30 @@ export function getBiomarkerStatus(
 
   const { optimal, normal } = ref;
 
-  // Check optimal range
-  if (optimal) {
-    const inOptimal =
-      (optimal.min === undefined || value >= optimal.min) &&
-      (optimal.max === undefined || value <= optimal.max);
-    if (inOptimal) return 'optimal';
-  }
+  const inOptimal = optimal ? isInRange(value, optimal) : false;
+  const inNormal = normal ? isInRange(value, normal) : true;
+
+  // Optimal is a longevity subset of the lab range. A value outside the
+  // standard range is never optimal, even if an optimal bound sits too wide.
+  if (inOptimal && inNormal) return 'optimal';
 
   if (ref.outOfRangeAtOrAbove !== undefined && value >= ref.outOfRangeAtOrAbove) {
     return 'out_of_range';
   }
 
-  // Check normal range
-  if (normal) {
-    const inNormal =
-      (normal.min === undefined || value >= normal.min) &&
-      (normal.max === undefined || value <= normal.max);
-    if (inNormal) return 'normal';
-  }
+  if (normal && inNormal) return 'normal';
 
   if (normal && isBorderline(value, normal)) {
     return 'borderline';
   }
 
   return 'out_of_range';
+}
+
+function isInRange(value: number, range: { min?: number; max?: number }): boolean {
+  if (range.min !== undefined && value < range.min) return false;
+  if (range.max !== undefined && value > range.max) return false;
+  return true;
 }
 
 function isBorderline(

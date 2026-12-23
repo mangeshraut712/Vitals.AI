@@ -29,6 +29,14 @@ describe('calculateHealthScore', () => {
     expect(result.breakdown.biomarkerScore).toBe(0);
   });
 
+  it('does not score a below-range WBC as optimal', () => {
+    const result = calculateHealthScore({ wbc: 4.2 }, null, []);
+
+    expect(result.breakdown.optimalCount).toBe(0);
+    expect(result.breakdown.normalCount).toBe(1);
+    expect(result.breakdown.biomarkerScore).toBe(60);
+  });
+
   it('does not treat missing wearable zeros as measured HRV or resting heart rate', () => {
     const result = calculateHealthScore(
       {},
