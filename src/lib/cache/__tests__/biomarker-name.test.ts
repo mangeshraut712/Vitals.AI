@@ -28,4 +28,46 @@ describe('normalizeBiomarkerName', () => {
     expect(canonical.find((marker) => marker.id === 'glucose')).toMatchObject({ value: 100 });
     expect(canonical.find((marker) => marker.id === 'homaIr')?.value).toBeCloseTo((8 * 100) / 405, 2);
   });
+
+  it('keeps an existing canonical glucose row when a remapped alias is also cached', () => {
+    const aliasFirst = canonicalizeCachedBiomarkers([
+      {
+        id: 'fasting_blood_glucose',
+        name: 'Fasting Blood Glucose',
+        value: 100,
+        unit: 'mg/dL',
+        source: 'measured',
+      },
+      {
+        id: 'glucose',
+        name: 'Glucose',
+        value: 90,
+        unit: 'mg/dL',
+        source: 'measured',
+      },
+    ]);
+    const canonicalFirst = canonicalizeCachedBiomarkers([
+      {
+        id: 'glucose',
+        name: 'Glucose',
+        value: 90,
+        unit: 'mg/dL',
+        source: 'measured',
+      },
+      {
+        id: 'fasting_blood_glucose',
+        name: 'Fasting Blood Glucose',
+        value: 100,
+        unit: 'mg/dL',
+        source: 'measured',
+      },
+    ]);
+
+    expect(aliasFirst.filter((marker) => marker.id === 'glucose')).toEqual([
+      expect.objectContaining({ value: 90, name: 'Glucose' }),
+    ]);
+    expect(canonicalFirst.filter((marker) => marker.id === 'glucose')).toEqual([
+      expect.objectContaining({ value: 90, name: 'Glucose' }),
+    ]);
+  });
 });
