@@ -63,6 +63,45 @@ describe('calculateWeeklySummary', () => {
       sleepConsistency: null,
     });
   });
+
+  it('uses the latest seven calendar days even when rows are newest-first', () => {
+    const newestFirst = [
+      day(8, { hrv: 40, sleepHours: 6, recovery: 50, steps: 4000 }),
+      day(7, { hrv: 41, sleepHours: 6, recovery: 50, steps: 4000 }),
+      day(6, { hrv: 42, sleepHours: 6, recovery: 50, steps: 4000 }),
+      day(5, { hrv: 43, sleepHours: 6, recovery: 50, steps: 4000 }),
+      day(4, { hrv: 44, sleepHours: 6, recovery: 50, steps: 4000 }),
+      day(3, { hrv: 45, sleepHours: 6, recovery: 50, steps: 4000 }),
+      day(2, { hrv: 90, sleepHours: 8, recovery: 90, steps: 12000 }),
+      day(1, { hrv: 99, sleepHours: 8, recovery: 90, steps: 12000 }),
+    ];
+
+    expect(calculateWeeklySummary(newestFirst)).toEqual({
+      hrv: 49,
+      strain: null,
+      recovery: 56,
+      steps: 5143,
+      sleepHours: 6.3,
+      sleepConsistency: 86,
+    });
+  });
+
+  it('drops readings older than the seven-day window when dates have gaps', () => {
+    const summary = calculateWeeklySummary([
+      day(1, { hrv: 20, sleepHours: 4, recovery: 20, steps: 1000 }),
+      { date: '2024-01-20', hrv: 60, rhr: 0, sleepHours: 8, recovery: 80, steps: 9000 },
+      { date: '2024-01-21', hrv: 62, rhr: 0, sleepHours: 8, recovery: 82, steps: 9100 },
+    ]);
+
+    expect(summary).toEqual({
+      hrv: 61,
+      strain: null,
+      recovery: 81,
+      steps: 9050,
+      sleepHours: 8,
+      sleepConsistency: 100,
+    });
+  });
 });
 
 describe('getSleepConsistencyDetails', () => {

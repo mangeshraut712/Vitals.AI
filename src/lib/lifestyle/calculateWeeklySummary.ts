@@ -1,5 +1,8 @@
+import { selectActivityWindow } from '@/lib/activity/activity-window';
 import type { ActivityData } from '@/lib/store/health-data';
 import type { WeeklySummary } from '@/components/dashboard/WeeklyLifestyleCard';
+
+const WEEKLY_WINDOW_DAYS = 7;
 
 /**
  * Calculate weekly lifestyle summary from activity data
@@ -9,6 +12,9 @@ import type { WeeklySummary } from '@/components/dashboard/WeeklyLifestyleCard';
  * - HRV: 7-day average
  * - Strain: 7-day average
  * - Recovery: 7-day average of sleep score (Whoop uses sleep score as recovery proxy)
+ *
+ * The window is the last 7 calendar days ending on the latest dated row,
+ * not merely the last 7 records in file order.
  *
  * @param activityData - Array of daily activity records
  * @returns WeeklySummary object or null if no data
@@ -20,8 +26,10 @@ export function calculateWeeklySummary(
     return null;
   }
 
-  // Get last 7 days of data (or whatever is available)
-  const recentData = activityData.slice(-7);
+  const recentData = selectActivityWindow(activityData, WEEKLY_WINDOW_DAYS);
+  if (recentData.length === 0) {
+    return null;
+  }
 
   // Calculate HRV average
   const hrvValues = recentData
@@ -111,7 +119,7 @@ export function getSleepConsistencyDetails(activityData: ActivityData[]): {
   avgSleepHours: number | null;
   variance: number | null;
 } {
-  const recentData = activityData.slice(-7);
+  const recentData = selectActivityWindow(activityData, WEEKLY_WINDOW_DAYS);
   const sleepHours = recentData
     .map((d) => d.sleepHours)
     .filter((v) => v > 0);

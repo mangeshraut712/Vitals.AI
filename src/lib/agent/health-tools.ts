@@ -1,3 +1,4 @@
+import { selectActivityWindow } from '@/lib/activity/activity-window';
 import { averageMeasured, averageRecorded } from '@/lib/activity/measured-values';
 import { BIOMARKER_REFERENCES, getBiomarkerStatus, type BiomarkerStatus } from '@/lib/types/health';
 import { calculateHealthScore } from '@/lib/calculations/health-score';
@@ -144,7 +145,7 @@ export function getRecoverySnapshot(
   input: z.infer<typeof RecoverySnapshotInputSchema> = {}
 ): ToolExecutionResult {
   const days = input.days ?? 7;
-  const window = snapshot.activity.slice(-days);
+  const window = selectActivityWindow(snapshot.activity, days);
   if (window.length === 0) {
     return {
       tool: 'getRecoverySnapshot',
@@ -211,7 +212,7 @@ export function getRecoverySnapshot(
   return {
     tool: 'getRecoverySnapshot',
     empty: false,
-    summary: `${window.length}-day recovery from ${snapshot.activitySource === 'unknown' ? 'activity files' : snapshot.activitySource}.`,
+    summary: `${days}-day recovery from ${snapshot.activitySource === 'unknown' ? 'activity files' : snapshot.activitySource}.`,
     metrics,
     data: {
       days,

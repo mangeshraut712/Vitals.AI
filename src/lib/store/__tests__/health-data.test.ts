@@ -357,4 +357,31 @@ describe('HealthDataStore', () => {
     expect(activityEvent?.severity).toBe('critical');
     expect(activityEvent?.summary).toBe('Recovery 0%');
   });
+
+  it('sorts activity by date and ignores non-numeric wearable cells', async () => {
+    vi.mocked(getDataFiles).mockReturnValue([
+      {
+        name: 'activity.csv',
+        type: 'activity',
+        path: '/data/activity.csv',
+        extension: '.csv',
+      },
+    ]);
+    vi.mocked(parseCsv).mockReturnValue([
+      { date: '2026-01-21', hrv_ms: 62, rhr_bpm: 54, sleep_hours: 8 },
+      { date: '2026-01-01', hrv_ms: 'n/a', rhr_bpm: 80, sleep_hours: 4 },
+      { date: '2026-01-20', hrv_ms: 60, rhr_bpm: 55, sleep_hours: 8 },
+    ]);
+    delete (globalThis as { healthDataStore?: unknown }).healthDataStore;
+
+    const { HealthDataStore } = await import('../health-data');
+    await HealthDataStore.loadAllData();
+    const activity = await HealthDataStore.getActivity();
+    const summary = await HealthDataStore.getHealthSummary();
+
+    expect(activity.map((row) => row.date)).toEqual(['2026-01-01', '2026-01-20', '2026-01-21']);
+    expect(activity[0]?.hrv).toBe(0);
+    expect(summary).toContain('HRV: 61.0 ms');
+    expect(summary).not.toContain('HRV: 20');
+  });
 });

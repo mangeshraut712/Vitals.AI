@@ -60,4 +60,29 @@ describe('getRecoverySnapshot', () => {
     expect(result.empty).toBe(false);
     expect(result.data).toMatchObject({ averages: { steps: 4000, recovery: 40, hrv: null } });
   });
+
+  it('averages the requested calendar window instead of the last N rows', () => {
+    const snapshot: HealthSnapshot = {
+      biomarkers: {},
+      bodyComp: {},
+      activity: [
+        { date: '2026-01-21', hrv: 62, rhr: 54, sleepHours: 8, recovery: 82, steps: 9100 },
+        { date: '2026-01-01', hrv: 20, rhr: 80, sleepHours: 4, recovery: 20, steps: 1000 },
+        { date: '2026-01-20', hrv: 60, rhr: 55, sleepHours: 8, recovery: 80, steps: 9000 },
+      ],
+      phenoAge: null,
+      chronologicalAge: null,
+      activitySource: 'whoop',
+    };
+
+    const result = getRecoverySnapshot(snapshot, { days: 7 });
+
+    expect(result.empty).toBe(false);
+    expect(result.summary).toBe('7-day recovery from whoop.');
+    expect(result.data).toMatchObject({
+      days: 7,
+      samples: 2,
+      averages: { hrv: 61, rhr: 54.5, sleep: 8, recovery: 81, steps: 9050 },
+    });
+  });
 });

@@ -22,6 +22,7 @@ import { AIChatWidget } from '@/components/ai-chat/AIChatWidget';
 import { generateGoals } from '@/lib/analysis/goals';
 import { generateContextualPills } from '@/lib/ai-chat/generateContextualPills';
 import { selectTopMarkers } from '@/lib/biomarkers/selectTopMarkers';
+import { selectActivityWindow } from '@/lib/activity/activity-window';
 import { calculateWeeklySummary } from '@/lib/lifestyle/calculateWeeklySummary';
 import { readCache } from '@/lib/cache/biomarker-cache';
 import {
@@ -249,7 +250,7 @@ function getActivitySummary(
   activity: ActivityData[],
   weeklySummary: ReturnType<typeof calculateWeeklySummary>
 ): Array<{ label: string; value: string; unit: string }> {
-  const recent = activity.slice(-7);
+  const recent = selectActivityWindow(activity, 7);
   const averageRhr = average(recent.map((entry) => entry.rhr).filter((value) => value > 0));
 
   const hrv =
