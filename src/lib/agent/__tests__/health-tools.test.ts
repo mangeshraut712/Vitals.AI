@@ -59,6 +59,32 @@ describe('lookupBiomarker', () => {
 });
 
 describe('getHealthScorecard', () => {
+  it('counts lab-normal HbA1c at the prediabetes cutoff as out of range', () => {
+    const snapshot: HealthSnapshot = {
+      biomarkers: {
+        hba1c: 5.7,
+        all: [{ name: 'Hemoglobin A1c', value: 5.7, unit: '%', status: 'normal' }],
+      },
+      bodyComp: {},
+      activity: [],
+      phenoAge: null,
+      chronologicalAge: null,
+      activitySource: 'unknown',
+    };
+
+    const result = getHealthScorecard(snapshot);
+
+    expect(result.empty).toBe(false);
+    expect(result.data).toMatchObject({
+      breakdown: expect.objectContaining({
+        outOfRangeCount: 1,
+        normalCount: 0,
+        biomarkerScore: 0,
+      }),
+    });
+    expect(result.summary).toContain('1 out-of-range markers');
+  });
+
   it('does not invent a composite score from body-composition-only data', () => {
     const snapshot: HealthSnapshot = {
       biomarkers: {},
