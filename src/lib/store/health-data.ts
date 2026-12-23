@@ -1,5 +1,5 @@
 import path from 'path';
-import { selectActivityWindow, sortActivityByDate } from '@/lib/activity/activity-window';
+import { selectActivityWindow, selectRecentWorkouts, sortActivityByDate } from '@/lib/activity/activity-window';
 import { averageMeasured, averageRecorded } from '@/lib/activity/measured-values';
 import { getDataFiles, TrackerType } from '@/lib/files';
 import { parseTextFile } from '@/lib/parsers/text';
@@ -945,7 +945,7 @@ class HealthDataStoreClass {
 
     // Whoop workouts section (only if using Whoop)
     if (this.data.whoop && this.data.whoop.workouts.length > 0) {
-      const recentWorkouts = sortActivityByDate(this.data.whoop.workouts).slice(-10);
+      const recentWorkouts = selectRecentWorkouts(this.data.whoop.workouts, 10);
       lines.push(`\n--- Recent Workouts (${recentWorkouts.length}) ---`);
       for (const workout of recentWorkouts) {
         const strainStr = workout.activityStrain
