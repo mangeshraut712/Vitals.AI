@@ -103,3 +103,14 @@ describe('isWithingsFolder', () => {
     expect(isWithingsFolder(path.join(dir, 'notes.csv'))).toBe(false);
   });
 });
+
+it('keeps recorded zeros and omits calorie-only dates from daily summaries', () => {
+  write('activities.csv', ['Date,Steps,Total calories (kcal)', '2024-01-16,0,0']);
+  write('aggregates_calories_earned.csv', ['date,value', '2024-01-16,350', '2024-01-17,200']);
+  const data = parseWithingsExport(dir);
+  expect(data.activityRecords[0]).toMatchObject({ steps: 0, totalCalories: 0 });
+  expect(data.activityRecords[1]).toMatchObject({ totalCalories: 200 });
+  expect(convertWithingsToActivity(data)).toEqual([
+    expect.objectContaining({ date: '2024-01-16', steps: 0 }),
+  ]);
+});
