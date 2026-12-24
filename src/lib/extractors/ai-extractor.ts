@@ -363,24 +363,27 @@ function compactUnit(unit: string): string {
 }
 
 /** Absolute differential keys are cells/µL. ×10³/µL and K/μL counts are scaled up. */
-export function toCellsPerMicroliter(value: number, unit: string): number {
+function countInThousands(unit: string): boolean {
   const compact = compactUnit(unit);
-  const inThousands =
+  return (
     /(?:x|×)?10\^3/.test(compact) ||
     compact.includes('10³') ||
     compact.includes('10e3') ||
     compact.includes('10*3') ||
-    /(?:^|[^a-z])k\/ul/.test(compact);
-  return inThousands ? value * 1000 : value;
+    /(?:^|[^a-z])k\/ul/.test(compact)
+  );
+}
+
+export function toCellsPerMicroliter(value: number, unit: string): number {
+  return countInThousands(unit) ? value * 1000 : value;
 }
 
 export function canonicalAbsoluteCellCount(
   value: number,
   unit: string
 ): { value: number; unit: string } {
-  const scaled = toCellsPerMicroliter(value, unit);
-  if (scaled === value) return { value, unit };
-  return { value: scaled, unit: CANONICAL_CELL_UNIT };
+  if (!countInThousands(unit)) return { value, unit };
+  return { value: value * 1000, unit: CANONICAL_CELL_UNIT };
 }
 
 export function mapAiBiomarkers(
