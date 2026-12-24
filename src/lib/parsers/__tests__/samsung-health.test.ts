@@ -120,3 +120,17 @@ describe('isSamsungFolder', () => {
     expect(isSamsungFolder(path.join(dir, 'missing'))).toBe(false);
   });
 });
+
+it('keeps sleep sessions and daily step totals separate from detail exports', () => {
+  const sleep = ['start_time,duration,sleep_score', '2024-02-03 01:00:00,360,80'];
+  write('com.samsung.shealth.sleep.20240204.csv', sleep);
+  for (const detail of ['sleep_stage', 'sleep_goal', 'sleep_snoring', 'sleep_combined']) {
+    write(`com.samsung.shealth.${detail}.20240204.csv`, ['start_time,duration', '2024-02-03 02:00:00,8']);
+  }
+  write('com.samsung.shealth.tracker.pedometer_day_summary.20240204.csv', ['date,count', '2024-02-03,8000']);
+  write('com.samsung.shealth.tracker.pedometer_step_count.20240204.csv', ['start_time,count', '2024-02-03 13:15:00,7']);
+  const data = parseSamsungExport(dir);
+  expect(data.sleepRecords).toHaveLength(1);
+  expect(data.activityRecords).toHaveLength(1);
+  expect(convertSamsungToActivity(data)[0]).toMatchObject({ steps: 8000, sleepScore: 80 });
+});

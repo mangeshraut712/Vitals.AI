@@ -246,8 +246,8 @@ export function parseWithingsExport(folderPath: string): WithingsData {
             } else {
                 const rec = result.activityRecords.find((r) => r.date === date);
                 if (rec) {
-                    if (!rec.steps) rec.steps = stepsByDate.get(date);
-                    if (!rec.totalCalories) rec.totalCalories = caloriesByDate.get(date);
+                    rec.steps ??= stepsByDate.get(date);
+                    rec.totalCalories ??= caloriesByDate.get(date);
                 }
             }
         }
@@ -301,9 +301,9 @@ export function convertWithingsToActivity(withingsData: WithingsData): ActivityD
         dataByDate.set(sleep.date, existing);
     }
 
-    // Add activity data (steps, calories)
+    // Calorie-only records belong in the raw export, not the daily steps/HR summary.
     for (const activity of withingsData.activityRecords) {
-        if (!activity.date) continue;
+        if (!activity.date || (activity.steps === undefined && !activity.hrAverage)) continue;
 
         const existing = dataByDate.get(activity.date) ?? {
             date: activity.date,
@@ -312,7 +312,7 @@ export function convertWithingsToActivity(withingsData: WithingsData): ActivityD
             sleepHours: 0,
         };
 
-        existing.steps = activity.steps;
+        if (activity.steps !== undefined) existing.steps = activity.steps;
         if (activity.hrAverage && existing.rhr === 0) {
             existing.rhr = Math.round(activity.hrAverage);
         }

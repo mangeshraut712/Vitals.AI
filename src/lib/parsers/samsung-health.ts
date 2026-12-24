@@ -256,6 +256,11 @@ export function parseSamsungExport(folderPath: string): SamsungData {
 
             const lowerFile = entry.name.toLowerCase();
 
+            // Samsung also exports goals, stages and intraday details with the same
+            // column names. These are not complete sessions or daily step totals.
+            if (lowerFile.includes('sleep') && /stage|goal|snor|combined/.test(lowerFile)) continue;
+            if (/(?:pedometer|step)/.test(lowerFile) && /minute|pedometer_step_count/.test(lowerFile)) continue;
+
             try {
                 const rows = parseSamsungCsv(entryPath);
 
