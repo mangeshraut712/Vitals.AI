@@ -77,3 +77,12 @@ describe('mapAiBiomarkers', () => {
     expect(extracted.all?.[0]).toMatchObject({ value: 1800, unit: 'cells/uL' });
   });
 });
+
+it('normalizes recognized units even when scaling a zero leaves its value unchanged', () => {
+  const data = mapAiBiomarkers([
+    { name: 'Lymphocytes', value: 0, unit: 'K/μL' },
+    { name: 'Monocytes', value: 0, unit: '%' },
+  ]);
+  expect(data.all?.[0]).toMatchObject({ value: 0, unit: 'cells/uL' });
+  expect(data.all?.[1]).toMatchObject({ value: 0, unit: '%' });
+});
