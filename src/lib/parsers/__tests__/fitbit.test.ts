@@ -63,6 +63,20 @@ describe('parseFitbitExport', () => {
     expect(data.activities).toEqual([]);
     expect(data.dateRange).toEqual({ start: '2024-01-14', end: '2024-01-15' });
   });
+
+  it('includes HRV dates in the export date range', () => {
+    writeJson('Global Export Data/hrv-2024-01-20.json', [
+      { dateTime: '2024-01-20T00:00:00', value: { dailyRmssd: 30, deepRmssd: 0 } },
+    ]);
+    writeJson('Global Export Data/steps-2024-01-15.json', [
+      { dateTime: '01/15/24 08:00:00', value: '1200' },
+    ]);
+
+    const data = parseFitbitExport(dir);
+
+    expect(data.hrvRecords).toHaveLength(1);
+    expect(data.dateRange).toEqual({ start: '2024-01-15', end: '2024-01-20' });
+  });
 });
 
 describe('convertFitbitToActivity', () => {
@@ -86,6 +100,7 @@ describe('convertFitbitToActivity', () => {
     expect(rows).toEqual([
       expect.objectContaining({ date: '2024-01-14', sleepHours: 7.1, sleepScore: 91, rhr: 58, hrv: 42 }),
       expect.objectContaining({ date: '2024-01-15', hrv: 0, rhr: 0, sleepHours: 0, steps: 1230 }),
+      expect.objectContaining({ date: '2024-01-20', hrv: 30, rhr: 0, sleepHours: 0 }),
     ]);
     expect(rows[0]?.steps).toBeUndefined();
   });
@@ -139,6 +154,49 @@ describe('convertFitbitToActivity', () => {
       dateRange: { start: null, end: null },
     });
     expect(row.hrv).toBe(47);
+  });
+
+  it('keeps an HRV-only day as its own activity row', () => {
+    const rows = convertFitbitToActivity({
+      sleeps: [],
+      restingHeartRates: [],
+      hrvRecords: [{ dateTime: '2024-01-20T00:00:00', value: { dailyRmssd: 30, deepRmssd: 0 } }],
+      steps: [],
+      activities: [],
+      dateRange: { start: null, end: null },
+    });
+
+    expect(rows).toEqual([
+      expect.objectContaining({
+        date: '2024-01-20',
+        hrv: 30,
+        rhr: 0,
+        sleepHours: 0,
+        sleepScore: undefined,
+        sleepConsistency: undefined,
+        strain: undefined,
+        recovery: undefined,
+        steps: undefined,
+      }),
+    ]);
+  });
+
+  it('keeps both steps and HRV on a steps-only day', () => {
+    const rows = convertFitbitToActivity({
+      sleeps: [],
+      restingHeartRates: [],
+      hrvRecords: [{ dateTime: '2024-01-15T00:00:00', value: { dailyRmssd: 36.4, deepRmssd: 40 } }],
+      steps: [
+        { dateTime: '01/15/24 08:00:00', value: '1200' },
+        { dateTime: '01/15/24 08:01:00', value: 30 },
+      ],
+      activities: [],
+      dateRange: { start: null, end: null },
+    });
+
+    expect(rows).toEqual([
+      expect.objectContaining({ date: '2024-01-15', steps: 1230, hrv: 36, rhr: 0, sleepHours: 0 }),
+    ]);
   });
 });
 
