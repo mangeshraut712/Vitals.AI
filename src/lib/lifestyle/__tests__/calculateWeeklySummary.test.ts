@@ -11,7 +11,7 @@ describe('calculateWeeklySummary', () => {
     expect(calculateWeeklySummary([])).toBeNull();
   });
 
-  it('averages only the last seven days and ignores zero or missing values', () => {
+  it('averages only the last seven days, drops placeholder HRV zeros, and keeps recorded zeros', () => {
     const data = [
       day(1, { hrv: 200, steps: 99999, sleepHours: 12 }),
       day(2, { hrv: 40, strain: 10, recovery: 70, steps: 8000, sleepHours: 7 }),
@@ -25,12 +25,46 @@ describe('calculateWeeklySummary', () => {
 
     expect(calculateWeeklySummary(data)).toEqual({
       hrv: 45,
-      strain: 12,
-      recovery: 75,
-      steps: 8501,
+      strain: 8,
+      recovery: 50,
+      steps: 5667,
       sleepHours: 7.5,
       sleepConsistency: 100,
     });
+  });
+
+  it('keeps an explicit zero step count and a recorded 0% recovery in the weekly average', () => {
+    const summary = calculateWeeklySummary([
+      day(1, { steps: 0, recovery: 0 }),
+      day(2, { steps: 8000, recovery: 80 }),
+    ]);
+
+    expect(summary).toMatchObject({
+      steps: 4000,
+      recovery: 40,
+      hrv: null,
+    });
+  });
+
+  it('does not treat missing steps or recovery as recorded zeros', () => {
+    const summary = calculateWeeklySummary([
+      day(1, { steps: 8000, recovery: 80 }),
+      day(2),
+    ]);
+
+    expect(summary).toMatchObject({
+      steps: 8000,
+      recovery: 80,
+    });
+  });
+
+  it('keeps a recorded 0% sleep consistency instead of falling back to duration variance', () => {
+    const summary = calculateWeeklySummary([
+      day(1, { sleepHours: 7, sleepConsistency: 0 }),
+      day(2, { sleepHours: 7, sleepConsistency: 0 }),
+    ]);
+
+    expect(summary?.sleepConsistency).toBe(0);
   });
 
   it("prefers the device's own sleep consistency score", () => {
@@ -39,6 +73,14 @@ describe('calculateWeeklySummary', () => {
       day(2, { sleepHours: 9, sleepConsistency: 81 }),
     ]);
     expect(summary?.sleepConsistency).toBe(71);
+  });
+
+  it('averages a recorded 0% consistency with later nights instead of dropping the zero', () => {
+    const summary = calculateWeeklySummary([
+      day(1, { sleepHours: 5, sleepConsistency: 0 }),
+      day(2, { sleepHours: 9, sleepConsistency: 80 }),
+    ]);
+    expect(summary?.sleepConsistency).toBe(40);
   });
 
   it('derives consistency from nights within 30 minutes of the average', () => {

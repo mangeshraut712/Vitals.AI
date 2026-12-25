@@ -1,4 +1,5 @@
 import { selectActivityWindow } from '@/lib/activity/activity-window';
+import { averageMeasured, averageRecorded } from '@/lib/activity/measured-values';
 import type { ActivityData } from '@/lib/store/health-data';
 import type { WeeklySummary } from '@/components/dashboard/WeeklyLifestyleCard';
 
@@ -16,6 +17,9 @@ const WEEKLY_WINDOW_DAYS = 7;
  * The window is the last 7 calendar days ending on the latest dated row,
  * not merely the last 7 records in file order.
  *
+ * HRV and sleep hours treat 0 as a missing placeholder. Steps, recovery,
+ * strain, and device sleep consistency keep an explicit 0.
+ *
  * @param activityData - Array of daily activity records
  * @returns WeeklySummary object or null if no data
  */
@@ -31,62 +35,37 @@ export function calculateWeeklySummary(
     return null;
   }
 
-  // Calculate HRV average
-  const hrvValues = recentData
-    .map((d) => d.hrv)
-    .filter((v) => v > 0);
-  const hrv = hrvValues.length > 0
-    ? Math.round(hrvValues.reduce((sum, v) => sum + v, 0) / hrvValues.length)
-    : null;
+  // HRV uses 0 when the parser has no reading.
+  const hrv = roundMeasured(averageMeasured(recentData.map((d) => d.hrv)));
 
-  // Calculate Strain average
-  const strainValues = recentData
-    .map((d) => d.strain)
-    .filter((v): v is number => v !== undefined && v > 0);
-  const strain = strainValues.length > 0
-    ? strainValues.reduce((sum, v) => sum + v, 0) / strainValues.length
-    : null;
+  // Strain, recovery, and steps keep an explicit 0. Missing cells stay unset.
+  const strain = averageRecorded(recentData.map((d) => d.strain));
 
-  // Calculate Recovery average (prefer actual recovery field, fallback to sleep score)
-  const recoveryValues = recentData
-    .map((d) => d.recovery ?? d.sleepScore) // Use recovery if available, else sleepScore
-    .filter((v): v is number => v !== undefined && v > 0);
-  const recovery = recoveryValues.length > 0
-    ? Math.round(recoveryValues.reduce((sum, v) => sum + v, 0) / recoveryValues.length)
-    : null;
+  // Prefer actual recovery, then sleep score as the Whoop recovery proxy.
+  const recovery = roundMeasured(
+    averageRecorded(recentData.map((d) => d.recovery ?? d.sleepScore))
+  );
 
-  // Calculate Steps average
-  const stepsValues = recentData
-    .map((d) => d.steps)
-    .filter((v): v is number => v !== undefined && v > 0);
-  const steps = stepsValues.length > 0
-    ? Math.round(stepsValues.reduce((sum, v) => sum + v, 0) / stepsValues.length)
-    : null;
+  const steps = roundMeasured(averageRecorded(recentData.map((d) => d.steps)));
 
-  // Calculate Sleep Hours average
+  // Sleep hours use 0 when the parser has no reading.
+  const avgSleepHours = roundMeasured(
+    averageMeasured(recentData.map((d) => d.sleepHours)),
+    1
+  );
   const sleepHoursValues = recentData
     .map((d) => d.sleepHours)
     .filter((v) => v > 0);
 
-  let avgSleepHours: number | null = null;
-
-  if (sleepHoursValues.length > 0) {
-    avgSleepHours = Math.round((sleepHoursValues.reduce((sum, v) => sum + v, 0) / sleepHoursValues.length) * 10) / 10;
-  }
-
   // Calculate Sleep Consistency
   // Prefer actual Whoop sleep consistency data if available
-  const sleepConsistencyValues = recentData
-    .map((d) => d.sleepConsistency)
-    .filter((v): v is number => v !== undefined && v > 0);
+  const recordedConsistency = averageRecorded(recentData.map((d) => d.sleepConsistency));
 
   let sleepConsistency: number | null = null;
 
-  if (sleepConsistencyValues.length > 0) {
+  if (recordedConsistency !== null) {
     // Use Whoop's actual sleep consistency metric (average of recent days)
-    sleepConsistency = Math.round(
-      sleepConsistencyValues.reduce((sum, v) => sum + v, 0) / sleepConsistencyValues.length
-    );
+    sleepConsistency = Math.round(recordedConsistency);
   } else if (sleepHoursValues.length > 1) {
     // Fallback: calculate consistency from sleep duration variance
     const avgSleep = sleepHoursValues.reduce((sum, v) => sum + v, 0) / sleepHoursValues.length;
@@ -147,6 +126,12 @@ export function getSleepConsistencyDetails(activityData: ActivityData[]): {
     avgSleepHours: Math.round(avgSleepHours * 10) / 10,
     variance: Math.round(variance * 100) / 100,
   };
+}
+
+function roundMeasured(value: number | null, digits = 0): number | null {
+  if (value === null) return null;
+  const factor = 10 ** digits;
+  return Math.round(value * factor) / factor;
 }
 
 export default calculateWeeklySummary;

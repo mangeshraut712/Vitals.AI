@@ -290,9 +290,11 @@ export function convertFitbitToActivity(fitbitData: FitbitData): ActivityData[] 
     const date = extractDate(step.dateTime);
     if (!date) continue;
 
-    const value = typeof step.value === 'string' ? parseInt(step.value, 10) : step.value;
-    const current = stepsByDate.get(date) || 0;
-    stepsByDate.set(date, current + (value || 0));
+    if (typeof step.value === 'string' && step.value.trim() === '') continue;
+    const value = typeof step.value === 'string' ? Number(step.value) : step.value;
+    if (typeof value !== 'number' || !Number.isFinite(value)) continue;
+
+    stepsByDate.set(date, (stepsByDate.get(date) ?? 0) + value);
   }
 
   // Add steps to activity data
