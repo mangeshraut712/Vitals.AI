@@ -202,6 +202,7 @@ export function parseFitbitExport(folderPath: string): FitbitData {
   const allDates = [
     ...result.sleeps.map((s) => extractDate(s.dateOfSleep)),
     ...result.restingHeartRates.map((r) => extractDate(r.dateTime)),
+    ...result.hrvRecords.map((h) => extractDate(h.dateTime)),
     ...result.steps.map((s) => extractDate(s.dateTime)),
   ].filter((d) => d);
 
@@ -277,11 +278,28 @@ export function convertFitbitToActivity(fitbitData: FitbitData): ActivityData[] 
     const date = extractDate(hrv.dateTime);
     if (!date) continue;
 
+    // Use dailyRmssd as HRV value
+    const hrvValue = Math.round(hrv.value.dailyRmssd || hrv.value.deepRmssd || 0);
     const existing = dataByDate.get(date);
     if (existing) {
-      // Use dailyRmssd as HRV value
-      existing.hrv = Math.round(hrv.value.dailyRmssd || hrv.value.deepRmssd || 0);
+      existing.hrv = hrvValue;
+      continue;
     }
+
+    // Steps are applied later, so an HRV-only day is created only for a usable reading.
+    if (!Number.isFinite(hrvValue) || hrvValue <= 0) continue;
+
+    dataByDate.set(date, {
+      date,
+      hrv: hrvValue,
+      rhr: 0,
+      sleepHours: 0,
+      sleepScore: undefined,
+      sleepConsistency: undefined,
+      strain: undefined,
+      recovery: undefined,
+      steps: undefined,
+    });
   }
 
   // Aggregate steps by date
