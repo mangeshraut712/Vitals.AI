@@ -198,6 +198,34 @@ describe('convertFitbitToActivity', () => {
       expect.objectContaining({ date: '2024-01-15', steps: 1230, hrv: 36, rhr: 0, sleepHours: 0 }),
     ]);
   });
+
+  it('skips unusable HRV on an empty day and keeps valid HRV-only and steps-only readings', () => {
+    const rows = convertFitbitToActivity({
+      sleeps: [],
+      restingHeartRates: [],
+      hrvRecords: [
+        { dateTime: '2024-01-21', value: { dailyRmssd: 0, deepRmssd: 0 } },
+        { dateTime: '2024-01-22', value: { dailyRmssd: Number.NaN, deepRmssd: Number.NaN } },
+        { dateTime: '2024-01-23', value: {} as { dailyRmssd: number; deepRmssd: number } },
+        { dateTime: '2024-01-20T00:00:00', value: { dailyRmssd: 30, deepRmssd: 0 } },
+        { dateTime: '2024-01-15T00:00:00', value: { dailyRmssd: 36.4, deepRmssd: 40 } },
+      ],
+      steps: [
+        { dateTime: '01/15/24 08:00:00', value: '1200' },
+        { dateTime: '01/15/24 08:01:00', value: 30 },
+      ],
+      activities: [],
+      dateRange: { start: null, end: null },
+    });
+
+    expect(rows.find((row) => row.date === '2024-01-21')).toBeUndefined();
+    expect(rows.find((row) => row.date === '2024-01-22')).toBeUndefined();
+    expect(rows.find((row) => row.date === '2024-01-23')).toBeUndefined();
+    expect(rows).toEqual([
+      expect.objectContaining({ date: '2024-01-15', steps: 1230, hrv: 36, rhr: 0, sleepHours: 0 }),
+      expect.objectContaining({ date: '2024-01-20', hrv: 30, rhr: 0, sleepHours: 0 }),
+    ]);
+  });
 });
 
 describe('isFitbitFolder', () => {
