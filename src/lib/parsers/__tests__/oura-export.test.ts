@@ -37,4 +37,32 @@ describe('parseOuraExport', () => {
     ]);
     expect(data.dateRange).toEqual({ start: '2026-01-31', end: '2026-02-01' });
   });
+
+  it.each(['00', '99'])('separates CSV sleep sessions from daily scores and timing (%s)', (prefix) => {
+    const folder = exportFolder();
+    writeFileSync(path.join(folder, '50_sleep.csv'),
+      'day,total_sleep_duration,average_hrv,lowest_heart_rate\n2026-02-01,25200,56,51\n');
+    writeFileSync(path.join(folder, prefix + '_dailysleep.csv'),
+      'day,score,total_sleep\n2026-02-01,84,90\n');
+    writeFileSync(path.join(folder, prefix + '_daily_sleep.csv'), 'day,score\n2026-02-02,0\n');
+    writeFileSync(path.join(folder, prefix + '_sleeptime.csv'),
+      'day,recommendation\n2026-02-01,earlier\n2026-02-03,later\n');
+
+    const data = parseOuraExport(folder);
+    const days = convertOuraToActivity(data);
+    expect(days[0]).toMatchObject({ hrv: 56, rhr: 51, sleepHours: 7, sleepScore: 84 });
+    expect(days[1]).toMatchObject({ date: '2026-02-02', sleepScore: 0 });
+    expect(data.sleeps).toHaveLength(1);
+    expect(data.sleepScores).toHaveLength(2);
+    expect(data.dateRange).toEqual({ start: '2026-02-01', end: '2026-02-02' });
+  });
+
+  it('keeps JSON timing recommendations out of session readings', () => {
+    const folder = exportFolder();
+    writeFileSync(path.join(folder, 'sleep_01.csv'), 'date,total,rmssd,hr_lowest\n2026-01-15,28800,45,55\n');
+    writeFileSync(path.join(folder, 'sleep_time.json'), JSON.stringify([{ day: '2026-01-15' }]));
+    const data = parseOuraExport(folder);
+    expect(data.sleeps).toHaveLength(1);
+    expect(convertOuraToActivity(data)[0]).toMatchObject({ sleepHours: 8, hrv: 45, rhr: 55 });
+  });
 });

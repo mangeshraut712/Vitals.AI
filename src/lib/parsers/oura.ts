@@ -32,8 +32,8 @@ interface OuraDailyReadiness {
 interface OuraDailySleep {
   day: string;
   score?: number;
-  timestamp: string;
-  contributors: {
+  timestamp?: string;
+  contributors?: {
     deep_sleep: number;
     efficiency: number;
     latency: number;
@@ -153,13 +153,18 @@ export function parseOuraExport(folderPath: string): OuraData {
   for (const file of files) {
     const filePath = path.join(folderPath, file);
     const lowerFile = file.toLowerCase();
+    // Timing recommendations are not sessions. Both export formats use
+    // compact and separated names for the different sleep datasets.
+    const series = lowerFile.replace(/[ _-]/g, '');
+    if (series.includes('sleeptime')) continue;
+    const dailySleep = series.includes('dailysleep');
 
     if (lowerFile.endsWith('.json')) {
       // Parse JSON files
       if (lowerFile.includes('readiness')) {
         const count = appendRecords(result.readiness, parseJsonFile<OuraDailyReadiness>(filePath));
         console.log(`[Oura] Parsed ${count} readiness records`);
-      } else if (lowerFile.includes('daily_sleep')) {
+      } else if (dailySleep) {
         const count = appendRecords(result.sleepScores, parseJsonFile<OuraDailySleep>(filePath));
         console.log(`[Oura] Parsed ${count} daily sleep scores`);
       } else if (lowerFile.includes('sleep') && !lowerFile.includes('daily')) {
@@ -175,7 +180,15 @@ export function parseOuraExport(folderPath: string): OuraData {
     } else if (lowerFile.endsWith('.csv')) {
       // Parse CSV files (app export format)
       const rows = parseCsv(filePath);
-      if (lowerFile.includes('sleep')) {
+      if (dailySleep) {
+        for (const row of rows) {
+          const day = String(row.date ?? row.day ?? '');
+          const score = optionalCsvNumber(row.score);
+          if (extractDate(day) && score !== undefined) {
+            result.sleepScores.push({ day, score });
+          }
+        }
+      } else if (lowerFile.includes('sleep')) {
         const count = appendRecords(result.sleeps, parseOuraSleepCsv(rows));
         console.log(`[Oura] Parsed ${count} sleep records from CSV`);
       } else if (lowerFile.includes('readiness')) {
