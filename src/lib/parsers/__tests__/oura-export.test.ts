@@ -50,6 +50,29 @@ describe('parseOuraExport', () => {
     ]);
   });
 
+  it('rejects invalid calendar days and suffixes without overwriting a valid day', () => {
+    const folder = exportFolder();
+    writeFileSync(path.join(folder, 'daily_activity_01.json'), JSON.stringify([
+      { day: '2024-02-29', steps: 88 },
+    ]));
+    writeFileSync(path.join(folder, 'daily_activity_02.json'), JSON.stringify({ data: [
+      { day: '2024-02-29oops', steps: 99 },
+      { day: '2024-02-29T25:00:00Z', steps: 101 },
+      { day: '2026-02-29', steps: 20 },
+      { day: '2026-02-01T23:59:59.123456-05:00', steps: 0 },
+    ] }));
+    writeFileSync(path.join(folder, 'daily_activity_03.csv'),
+      'day,steps\n2026-01-31 23:30:00-0500,123\n2026-04-31,55\n');
+
+    const data = parseOuraExport(folder);
+    expect(convertOuraToActivity(data).map(({ date, steps }) => [date, steps])).toEqual([
+      ['2024-02-29', 88],
+      ['2026-01-31', 123],
+      ['2026-02-01', 0],
+    ]);
+    expect(data.dateRange).toEqual({ start: '2024-02-29', end: '2026-02-01' });
+  });
+
   it('keeps monthly activity files even when another CSV contains only headers', () => {
     const folder = exportFolder();
     writeFileSync(path.join(folder, 'daily_activity_01.csv'), 'day,steps\n2026-01-31,0\n');

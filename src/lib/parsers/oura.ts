@@ -95,10 +95,18 @@ function optionalCsvNumber(value: unknown): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
+// Accept exported timestamps without shifting the local day across time zones.
+const OURA_TIME = /^[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?$/i;
+
 function extractDate(dateStr: string): string {
-  // Oura dates are in YYYY-MM-DD format
-  const match = dateStr.match(/^(\d{4}-\d{2}-\d{2})/);
-  return match ? match[1] : '';
+  const value = dateStr.trim();
+  const day = value.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return '';
+  if (value.length > 10 && !OURA_TIME.test(value.slice(10))) return '';
+
+  // Date.parse normalizes invalid dates such as February 30 into March.
+  const ms = Date.parse(day + 'T00:00:00Z');
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === day ? day : '';
 }
 
 function parseJsonFile<T>(filePath: string, dateField: keyof T): T[] {
