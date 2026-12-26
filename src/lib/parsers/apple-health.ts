@@ -63,7 +63,8 @@ interface ParsedAppleWorkout {
 
 // ===== Helper Functions =====
 
-function extractDate(dateStr: string): string {
+function extractDate(dateStr: unknown): string {
+  if (typeof dateStr !== 'string') return '';
   // Apple Health dates are in format: "2024-01-15 08:30:00 -0800"
   const match = dateStr.match(/^(\d{4}-\d{2}-\d{2})/);
   return match ? match[1] : '';
@@ -144,9 +145,11 @@ export function parseAppleHealthExport(folderPath: string): AppleHealthData {
       const recordArray = Array.isArray(records) ? records : [records];
       console.log(`[Apple Health] Processing ${recordArray.length} records...`);
 
+      const sleepIntervals: SleepInterval[] = [];
       for (const record of recordArray) {
-        processRecord(record, result.dailyData);
+        processRecord(record, result.dailyData, sleepIntervals);
       }
+      countSleepMinutes(sleepIntervals);
     }
 
     // Process workouts
@@ -204,7 +207,29 @@ const ASLEEP_ANALYSIS_VALUES = new Set([
   'HKCategoryValueSleepAnalysisAsleepUnspecified',
 ]);
 
-function processRecord(record: AppleHealthRecord, dailyData: Map<string, DailyAppleHealthData>): void {
+interface SleepInterval {
+  start: number;
+  end: number;
+  daily: DailyAppleHealthData;
+}
+
+function countSleepMinutes(intervals: SleepInterval[]): void {
+  // Multiple sources can report the same sleep. Keep each record's start
+  // date for its uncovered portion, even when earlier sleep spans midnight.
+  intervals.sort((a, b) => a.start - b.start || a.daily.date.localeCompare(b.daily.date));
+  let coveredUntil = -Infinity;
+  for (const { start, end, daily } of intervals) {
+    if (end <= coveredUntil) continue;
+    daily.sleepMinutes += (end - Math.max(start, coveredUntil)) / 60_000;
+    coveredUntil = end;
+  }
+}
+
+function processRecord(
+  record: AppleHealthRecord,
+  dailyData: Map<string, DailyAppleHealthData>,
+  sleepIntervals: SleepInterval[]
+): void {
   const type = record['@_type'];
   const date = extractDate(record['@_startDate']);
 
@@ -241,12 +266,11 @@ function processRecord(record: AppleHealthRecord, dailyData: Map<string, DailyAp
     case 'HKCategoryTypeIdentifierSleepAnalysis':
       // Sleep records have start and end times
       if (ASLEEP_ANALYSIS_VALUES.has(record['@_value'] ?? '')) {
-        const start = new Date(record['@_startDate']);
-        const end = new Date(record['@_endDate']);
-        const durationMin = (end.getTime() - start.getTime()) / (1000 * 60);
+        const start = Date.parse(record['@_startDate']);
+        const end = Date.parse(record['@_endDate']);
+        const durationMin = (end - start) / 60_000;
         if (durationMin > 0 && durationMin < 1440) {
-          // Max 24 hours
-          daily.sleepMinutes += durationMin;
+          sleepIntervals.push({ start, end, daily });
         }
       }
       break;

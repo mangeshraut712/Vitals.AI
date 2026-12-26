@@ -63,6 +63,8 @@ npm run dev
 
 Open http://localhost:3000 and `/tools/agent`. Put files under `/data` (Bloodwork, Body Scan, Activity) and click **Sync Data**.
 
+Apple Health imports count overlapping asleep intervals only once. Each interval adds any new minutes to the date it started in the export.
+
 ## Evals and smoke
 
 CI (`validate` + `smoke`) does not call paid APIs. Evals mock the model and use fixtures.
