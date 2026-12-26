@@ -75,23 +75,30 @@ export interface FitbitData {
 
 // ===== Helper Functions =====
 
-function extractDate(dateStr: string): string {
-  // Fitbit dates can be in various formats
-  // "2024-01-15" or "01/15/24" or "2024-01-15T08:30:00.000"
-  if (!dateStr) return '';
+// Validate the clock separately so a UTC offset never changes the recorded day.
+const time24 = /^[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?$/i;
+const time12 = /^ (?:0?[1-9]|1[0-2]):[0-5]\d(?::[0-5]\d)? [AP]M$/i;
 
-  // ISO format
-  const isoMatch = dateStr.match(/^(\d{4}-\d{2}-\d{2})/);
-  if (isoMatch) return isoMatch[1];
-
-  // US format MM/DD/YY or MM/DD/YYYY, optionally followed by a time (Takeout)
-  const usMatch = dateStr.match(/^(\d{2})\/(\d{2})\/(\d{2,4})(?:\s|$)/);
-  if (usMatch) {
-    const year = usMatch[3].length === 2 ? `20${usMatch[3]}` : usMatch[3];
-    return `${year}-${usMatch[1]}-${usMatch[2]}`;
+function extractDate(dateStr: unknown): string {
+  if (typeof dateStr !== 'string') return '';
+  const value = dateStr.trim();
+  const iso = value.match(/^\d{4}-\d{2}-\d{2}/);
+  let day: string;
+  if (iso) {
+    day = iso[0];
+    if (value.length > day.length && !time24.test(value.slice(day.length))) return '';
+  } else {
+    const us = value.match(/^(\d{2})\/(\d{2})\/(\d{4}|\d{2})/);
+    if (!us) return '';
+    const time = value.slice(us[0].length);
+    if (time && !time24.test(time) && !time12.test(time)) return '';
+    const year = us[3].length === 2 ? `20${us[3]}` : us[3];
+    day = `${year}-${us[1]}-${us[2]}`;
   }
 
-  return '';
+  // A round trip catches dates that Date.parse silently rolls into the next month.
+  const ms = Date.parse(day + 'T00:00:00Z');
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === day ? day : '';
 }
 
 function parseJsonFile<T>(filePath: string): T[] {
@@ -99,9 +106,9 @@ function parseJsonFile<T>(filePath: string): T[] {
     const content = fs.readFileSync(filePath, 'utf-8');
     const data = JSON.parse(content);
 
-    // Handle both array format and nested array
+    // Skip malformed rows without discarding other samples from this file.
     if (Array.isArray(data)) {
-      return data;
+      return data.filter((row) => row !== null && typeof row === 'object' && !Array.isArray(row));
     }
     return [];
   } catch {
@@ -227,7 +234,7 @@ export function convertFitbitToActivity(fitbitData: FitbitData): ActivityData[] 
   // Process sleep data
   for (const sleep of fitbitData.sleeps) {
     // Only use main sleep records
-    if (!sleep.mainSleep) continue;
+    if (!sleep.mainSleep || !Number.isFinite(sleep.minutesAsleep)) continue;
 
     const date = extractDate(sleep.dateOfSleep);
     if (!date) continue;
@@ -253,7 +260,7 @@ export function convertFitbitToActivity(fitbitData: FitbitData): ActivityData[] 
   // Add resting heart rate
   for (const rhr of fitbitData.restingHeartRates) {
     const date = extractDate(rhr.dateTime);
-    if (!date) continue;
+    if (!date || !Number.isFinite(rhr.value?.value)) continue;
 
     const existing = dataByDate.get(date);
     if (existing) {
@@ -278,16 +285,18 @@ export function convertFitbitToActivity(fitbitData: FitbitData): ActivityData[] 
     const date = extractDate(hrv.dateTime);
     if (!date) continue;
 
-    // Use dailyRmssd as HRV value
-    const hrvValue = Math.round(hrv.value.dailyRmssd || hrv.value.deepRmssd || 0);
+    // A malformed later sample must not erase a usable reading on the same day.
+    const reading = [hrv.value?.dailyRmssd, hrv.value?.deepRmssd]
+      .find((value) => Number.isFinite(value) && value > 0);
+    if (reading === undefined) continue;
+    const hrvValue = Math.round(reading);
+    if (hrvValue <= 0) continue;
+
     const existing = dataByDate.get(date);
     if (existing) {
       existing.hrv = hrvValue;
       continue;
     }
-
-    // Steps are applied later, so an HRV-only day is created only for a usable reading.
-    if (!Number.isFinite(hrvValue) || hrvValue <= 0) continue;
 
     dataByDate.set(date, {
       date,

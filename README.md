@@ -65,6 +65,8 @@ Keep monthly Oura exports together in the same folder. Sync combines the files a
 
 Open http://localhost:3000 and `/tools/agent`. Put files under `/data` (Bloodwork, Body Scan, Activity) and click **Sync Data**.
 
+Fitbit imports keep each sample on its local calendar day. Invalid dates and malformed timestamps are excluded from the date range and daily totals. Missing readings do not replace valid readings from the same day.
+
 Apple Health imports count overlapping asleep intervals only once. Each interval adds any new minutes to the date it started in the export.
 
 ## Evals and smoke

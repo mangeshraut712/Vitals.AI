@@ -64,6 +64,53 @@ describe('parseFitbitExport', () => {
     expect(data.dateRange).toEqual({ start: '2024-01-14', end: '2024-01-15' });
   });
 
+  it('keeps valid samples when a Takeout file contains malformed date fields', () => {
+    writeJson('steps-2024.json', [
+      null,
+      { dateTime: 20240301, value: 99 },
+      { dateTime: '03/01/24 08:00:00', value: 7 },
+    ]);
+
+    const data = parseFitbitExport(dir);
+    expect(data.dateRange).toEqual({ start: '2024-03-01', end: '2024-03-01' });
+    expect(convertFitbitToActivity(data)).toMatchObject([{ date: '2024-03-01', steps: 7 }]);
+  });
+
+  it('excludes impossible dates from the range and totals without shifting local days', () => {
+    writeJson('steps-2024.json', [
+      { dateTime: '02/29/23 12:00:00', value: 200 },
+      { dateTime: '02/29/2024 13:00:00', value: 4 },
+      { dateTime: '2024-02-29T23:59:00-08:00', value: 6 },
+      { dateTime: '02/29/24 8:15:00 PM', value: 2 },
+      { dateTime: '2024-02-290', value: 100 },
+      { dateTime: '2024-02-29Tinvalid', value: 100 },
+      { dateTime: '02/29/24 26:20:00', value: 100 },
+      { dateTime: '2024-04-31', value: 50 },
+    ]);
+
+    const data = parseFitbitExport(dir);
+    expect(data.dateRange).toEqual({ start: '2024-02-29', end: '2024-02-29' });
+    expect(convertFitbitToActivity(data)).toMatchObject([{ date: '2024-02-29', steps: 12 }]);
+  });
+
+  it('keeps good readings when adjacent records have no measurement', () => {
+    const dateTime = '2024-01-20';
+    writeJson('sleep-2024.json', [sleep(dateTime, 360), { dateOfSleep: dateTime, mainSleep: true }]);
+    writeJson('resting_heart_rate.json', [
+      { dateTime, value: { value: 58 } },
+      { dateTime, value: null },
+    ]);
+    writeJson('hrv.json', [
+      { dateTime, value: { dailyRmssd: 34 } },
+      { dateTime },
+      { dateTime, value: {} },
+    ]);
+    writeJson('steps.json', [{ dateTime, value: 0 }]);
+    expect(convertFitbitToActivity(parseFitbitExport(dir))).toMatchObject([
+      { date: dateTime, rhr: 58, hrv: 34, steps: 0, sleepHours: 6 },
+    ]);
+  });
+
   it('includes HRV dates in the export date range', () => {
     writeJson('Global Export Data/hrv-2024-01-20.json', [
       { dateTime: '2024-01-20T00:00:00', value: { dailyRmssd: 30, deepRmssd: 0 } },
