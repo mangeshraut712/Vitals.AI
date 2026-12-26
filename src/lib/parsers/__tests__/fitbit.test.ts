@@ -76,6 +76,18 @@ describe('parseFitbitExport', () => {
     expect(convertFitbitToActivity(data)).toMatchObject([{ date: '2024-03-01', steps: 7 }]);
   });
 
+  it('warns once per affected file without logging names or rejected values', () => {
+    const sample = { dateTime: '2024-03-01', value: 2 };
+    writeJson('steps-a.json', [null, 'invalid', sample, []]);
+    writeJson('steps-b.json', [false]);
+    writeJson('steps-c.json', [sample]);
+    expect(parseFitbitExport(dir).steps).toEqual([sample, sample]);
+    expect(vi.mocked(console.warn).mock.calls.map(([message]) => message).sort()).toEqual([
+      '[Fitbit] Skipped 1 non-object row in a JSON file.',
+      '[Fitbit] Skipped 3 non-object rows in a JSON file.',
+    ]);
+  });
+
   it('excludes impossible dates from the range and totals without shifting local days', () => {
     writeJson('steps-2024.json', [
       { dateTime: '02/29/23 12:00:00', value: 200 },
@@ -253,7 +265,10 @@ describe('convertFitbitToActivity', () => {
       hrvRecords: [
         { dateTime: '2024-01-21', value: { dailyRmssd: 0, deepRmssd: 0 } },
         { dateTime: '2024-01-22', value: { dailyRmssd: Number.NaN, deepRmssd: Number.NaN } },
-        { dateTime: '2024-01-23', value: {} as { dailyRmssd: number; deepRmssd: number } },
+        { dateTime: '2024-01-23', value: {} },
+        { dateTime: '2024-01-24' },
+        { dateTime: '2024-01-25', value: null },
+        { dateTime: '2024-01-26', value: { dailyRmssd: null, deepRmssd: 42 } },
         { dateTime: '2024-01-20T00:00:00', value: { dailyRmssd: 30, deepRmssd: 0 } },
         { dateTime: '2024-01-15T00:00:00', value: { dailyRmssd: 36.4, deepRmssd: 40 } },
       ],
@@ -271,6 +286,7 @@ describe('convertFitbitToActivity', () => {
     expect(rows).toEqual([
       expect.objectContaining({ date: '2024-01-15', steps: 1230, hrv: 36, rhr: 0, sleepHours: 0 }),
       expect.objectContaining({ date: '2024-01-20', hrv: 30, rhr: 0, sleepHours: 0 }),
+      expect.objectContaining({ date: '2024-01-26', hrv: 42, rhr: 0, sleepHours: 0 }),
     ]);
   });
 });

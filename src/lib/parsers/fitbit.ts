@@ -32,18 +32,18 @@ interface FitbitSleepRecord {
 
 interface FitbitRestingHeartRateRecord {
   dateTime: string;
-  value: {
-    value: number;
-    date: string;
-  };
+  value?: {
+    value?: number | null;
+    date?: string;
+  } | null;
 }
 
 interface FitbitHrvRecord {
   dateTime: string;
-  value: {
-    dailyRmssd: number;
-    deepRmssd: number;
-  };
+  value?: {
+    dailyRmssd?: number | null;
+    deepRmssd?: number | null;
+  } | null;
 }
 
 interface FitbitStepsRecord {
@@ -108,7 +108,12 @@ function parseJsonFile<T>(filePath: string): T[] {
 
     // Skip malformed rows without discarding other samples from this file.
     if (Array.isArray(data)) {
-      return data.filter((row) => row !== null && typeof row === 'object' && !Array.isArray(row));
+      const records = data.filter((row) => row !== null && typeof row === 'object' && !Array.isArray(row));
+      const skipped = data.length - records.length;
+      if (skipped) {
+        console.warn(`[Fitbit] Skipped ${skipped} non-object row${skipped === 1 ? '' : 's'} in a JSON file.`);
+      }
+      return records;
     }
     return [];
   } catch {
@@ -260,16 +265,17 @@ export function convertFitbitToActivity(fitbitData: FitbitData): ActivityData[] 
   // Add resting heart rate
   for (const rhr of fitbitData.restingHeartRates) {
     const date = extractDate(rhr.dateTime);
-    if (!date || !Number.isFinite(rhr.value?.value)) continue;
+    const reading = rhr.value?.value;
+    if (!date || typeof reading !== 'number' || !Number.isFinite(reading)) continue;
 
     const existing = dataByDate.get(date);
     if (existing) {
-      existing.rhr = rhr.value.value;
+      existing.rhr = reading;
     } else {
       dataByDate.set(date, {
         date,
         hrv: 0,
-        rhr: rhr.value.value,
+        rhr: reading,
         sleepHours: 0,
         sleepScore: undefined,
         sleepConsistency: undefined,
@@ -287,7 +293,7 @@ export function convertFitbitToActivity(fitbitData: FitbitData): ActivityData[] 
 
     // A malformed later sample must not erase a usable reading on the same day.
     const reading = [hrv.value?.dailyRmssd, hrv.value?.deepRmssd]
-      .find((value) => Number.isFinite(value) && value > 0);
+      .find((value): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0);
     if (reading === undefined) continue;
     const hrvValue = Math.round(reading);
     if (hrvValue <= 0) continue;
