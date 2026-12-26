@@ -32,8 +32,8 @@ interface OuraDailyReadiness {
 interface OuraDailySleep {
   day: string;
   score?: number;
-  timestamp: string;
-  contributors: {
+  timestamp?: string;
+  contributors?: {
     deep_sleep: number;
     efficiency: number;
     latency: number;
@@ -95,27 +95,43 @@ function optionalCsvNumber(value: unknown): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
+// Accept exported timestamps without shifting the local day across time zones.
+const OURA_TIME = /^[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?$/i;
+
 function extractDate(dateStr: string): string {
-  // Oura dates are in YYYY-MM-DD format
-  const match = dateStr.match(/^(\d{4}-\d{2}-\d{2})/);
-  return match ? match[1] : '';
+  const value = dateStr.trim();
+  const day = value.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return '';
+  if (value.length > 10 && !OURA_TIME.test(value.slice(10))) return '';
+
+  // Date.parse normalizes invalid dates such as February 30 into March.
+  const ms = Date.parse(day + 'T00:00:00Z');
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === day ? day : '';
 }
 
-function parseJsonFile<T>(filePath: string): T[] {
+function parseJsonFile<T>(filePath: string, dateField: keyof T): T[] {
   try {
     const content = fs.readFileSync(filePath, 'utf-8');
     const data = JSON.parse(content);
 
-    // Handle both array format and object with data array
-    if (Array.isArray(data)) {
-      return data;
-    } else if (data.data && Array.isArray(data.data)) {
-      return data.data;
-    }
-    return [];
+    const rows = Array.isArray(data) ? data : data?.data;
+    if (!Array.isArray(rows)) return [];
+
+    // A bad row in one monthly file must not abort conversion of the entire folder.
+    return rows.filter((row: T | null) => {
+      const date = row?.[dateField];
+      return typeof date === 'string' && extractDate(date) !== '';
+    });
   } catch {
     return [];
   }
+}
+
+// Exports may split a series across files. Avoid spreading large heart-rate
+// arrays into push(), which can exceed the runtime's argument limit.
+function appendRecords<T>(target: T[], records: T[]): number {
+  for (const record of records) target.push(record);
+  return records.length;
 }
 
 // ===== Main Parser =====
@@ -146,37 +162,50 @@ export function parseOuraExport(folderPath: string): OuraData {
   for (const file of files) {
     const filePath = path.join(folderPath, file);
     const lowerFile = file.toLowerCase();
+    // Timing recommendations are not sessions. Both export formats use
+    // compact and separated names for the different sleep datasets.
+    const series = lowerFile.replace(/[ _-]/g, '');
+    if (series.includes('sleeptime')) continue;
+    const dailySleep = series.includes('dailysleep');
 
     if (lowerFile.endsWith('.json')) {
       // Parse JSON files
       if (lowerFile.includes('readiness')) {
-        result.readiness = parseJsonFile<OuraDailyReadiness>(filePath);
-        console.log(`[Oura] Parsed ${result.readiness.length} readiness records`);
-      } else if (lowerFile.includes('daily_sleep')) {
-        result.sleepScores = parseJsonFile<OuraDailySleep>(filePath);
-        console.log(`[Oura] Parsed ${result.sleepScores.length} daily sleep scores`);
+        const count = appendRecords(result.readiness, parseJsonFile<OuraDailyReadiness>(filePath, 'day'));
+        console.log(`[Oura] Parsed ${count} readiness records`);
+      } else if (dailySleep) {
+        const count = appendRecords(result.sleepScores, parseJsonFile<OuraDailySleep>(filePath, 'day'));
+        console.log(`[Oura] Parsed ${count} daily sleep scores`);
       } else if (lowerFile.includes('sleep') && !lowerFile.includes('daily')) {
-        result.sleeps = parseJsonFile<OuraSleep>(filePath);
-        console.log(`[Oura] Parsed ${result.sleeps.length} sleep records`);
+        const count = appendRecords(result.sleeps, parseJsonFile<OuraSleep>(filePath, 'day'));
+        console.log(`[Oura] Parsed ${count} sleep records`);
       } else if (lowerFile.includes('activity')) {
-        result.activities = parseJsonFile<OuraDailyActivity>(filePath);
-        console.log(`[Oura] Parsed ${result.activities.length} activity records`);
+        const count = appendRecords(result.activities, parseJsonFile<OuraDailyActivity>(filePath, 'day'));
+        console.log(`[Oura] Parsed ${count} activity records`);
       } else if (lowerFile.includes('heart_rate') || lowerFile.includes('heartrate')) {
-        result.heartRates = parseJsonFile<OuraHeartRate>(filePath);
-        console.log(`[Oura] Parsed ${result.heartRates.length} heart rate records`);
+        const count = appendRecords(result.heartRates, parseJsonFile<OuraHeartRate>(filePath, 'timestamp'));
+        console.log(`[Oura] Parsed ${count} heart rate records`);
       }
     } else if (lowerFile.endsWith('.csv')) {
       // Parse CSV files (app export format)
       const rows = parseCsv(filePath);
-      if (lowerFile.includes('sleep')) {
-        result.sleeps = parseOuraSleepCsv(rows);
-        console.log(`[Oura] Parsed ${result.sleeps.length} sleep records from CSV`);
+      if (dailySleep) {
+        for (const row of rows) {
+          const day = String(row.date ?? row.day ?? '');
+          const score = optionalCsvNumber(row.score);
+          if (extractDate(day) && score !== undefined) {
+            result.sleepScores.push({ day, score });
+          }
+        }
+      } else if (lowerFile.includes('sleep')) {
+        const count = appendRecords(result.sleeps, parseOuraSleepCsv(rows));
+        console.log(`[Oura] Parsed ${count} sleep records from CSV`);
       } else if (lowerFile.includes('readiness')) {
-        result.readiness = parseOuraReadinessCsv(rows);
-        console.log(`[Oura] Parsed ${result.readiness.length} readiness records from CSV`);
+        const count = appendRecords(result.readiness, parseOuraReadinessCsv(rows));
+        console.log(`[Oura] Parsed ${count} readiness records from CSV`);
       } else if (lowerFile.includes('activity')) {
-        result.activities = parseOuraActivityCsv(rows);
-        console.log(`[Oura] Parsed ${result.activities.length} activity records from CSV`);
+        const count = appendRecords(result.activities, parseOuraActivityCsv(rows));
+        console.log(`[Oura] Parsed ${count} activity records from CSV`);
       }
     }
   }
@@ -185,6 +214,7 @@ export function parseOuraExport(folderPath: string): OuraData {
   const allDates = [
     ...result.readiness.map((r) => r.day),
     ...result.sleeps.map((s) => s.day),
+    ...result.sleepScores.map((s) => s.day),
     ...result.activities.map((a) => a.day),
   ]
     .filter((d) => d)
