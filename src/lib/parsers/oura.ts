@@ -118,6 +118,13 @@ function parseJsonFile<T>(filePath: string): T[] {
   }
 }
 
+// Exports may split a series across files. Avoid spreading large heart-rate
+// arrays into push(), which can exceed the runtime's argument limit.
+function appendRecords<T>(target: T[], records: T[]): number {
+  for (const record of records) target.push(record);
+  return records.length;
+}
+
 // ===== Main Parser =====
 
 /**
@@ -150,33 +157,33 @@ export function parseOuraExport(folderPath: string): OuraData {
     if (lowerFile.endsWith('.json')) {
       // Parse JSON files
       if (lowerFile.includes('readiness')) {
-        result.readiness = parseJsonFile<OuraDailyReadiness>(filePath);
-        console.log(`[Oura] Parsed ${result.readiness.length} readiness records`);
+        const count = appendRecords(result.readiness, parseJsonFile<OuraDailyReadiness>(filePath));
+        console.log(`[Oura] Parsed ${count} readiness records`);
       } else if (lowerFile.includes('daily_sleep')) {
-        result.sleepScores = parseJsonFile<OuraDailySleep>(filePath);
-        console.log(`[Oura] Parsed ${result.sleepScores.length} daily sleep scores`);
+        const count = appendRecords(result.sleepScores, parseJsonFile<OuraDailySleep>(filePath));
+        console.log(`[Oura] Parsed ${count} daily sleep scores`);
       } else if (lowerFile.includes('sleep') && !lowerFile.includes('daily')) {
-        result.sleeps = parseJsonFile<OuraSleep>(filePath);
-        console.log(`[Oura] Parsed ${result.sleeps.length} sleep records`);
+        const count = appendRecords(result.sleeps, parseJsonFile<OuraSleep>(filePath));
+        console.log(`[Oura] Parsed ${count} sleep records`);
       } else if (lowerFile.includes('activity')) {
-        result.activities = parseJsonFile<OuraDailyActivity>(filePath);
-        console.log(`[Oura] Parsed ${result.activities.length} activity records`);
+        const count = appendRecords(result.activities, parseJsonFile<OuraDailyActivity>(filePath));
+        console.log(`[Oura] Parsed ${count} activity records`);
       } else if (lowerFile.includes('heart_rate') || lowerFile.includes('heartrate')) {
-        result.heartRates = parseJsonFile<OuraHeartRate>(filePath);
-        console.log(`[Oura] Parsed ${result.heartRates.length} heart rate records`);
+        const count = appendRecords(result.heartRates, parseJsonFile<OuraHeartRate>(filePath));
+        console.log(`[Oura] Parsed ${count} heart rate records`);
       }
     } else if (lowerFile.endsWith('.csv')) {
       // Parse CSV files (app export format)
       const rows = parseCsv(filePath);
       if (lowerFile.includes('sleep')) {
-        result.sleeps = parseOuraSleepCsv(rows);
-        console.log(`[Oura] Parsed ${result.sleeps.length} sleep records from CSV`);
+        const count = appendRecords(result.sleeps, parseOuraSleepCsv(rows));
+        console.log(`[Oura] Parsed ${count} sleep records from CSV`);
       } else if (lowerFile.includes('readiness')) {
-        result.readiness = parseOuraReadinessCsv(rows);
-        console.log(`[Oura] Parsed ${result.readiness.length} readiness records from CSV`);
+        const count = appendRecords(result.readiness, parseOuraReadinessCsv(rows));
+        console.log(`[Oura] Parsed ${count} readiness records from CSV`);
       } else if (lowerFile.includes('activity')) {
-        result.activities = parseOuraActivityCsv(rows);
-        console.log(`[Oura] Parsed ${result.activities.length} activity records from CSV`);
+        const count = appendRecords(result.activities, parseOuraActivityCsv(rows));
+        console.log(`[Oura] Parsed ${count} activity records from CSV`);
       }
     }
   }
@@ -185,6 +192,7 @@ export function parseOuraExport(folderPath: string): OuraData {
   const allDates = [
     ...result.readiness.map((r) => r.day),
     ...result.sleeps.map((s) => s.day),
+    ...result.sleepScores.map((s) => s.day),
     ...result.activities.map((a) => a.day),
   ]
     .filter((d) => d)

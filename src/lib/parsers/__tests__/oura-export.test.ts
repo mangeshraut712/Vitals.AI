@@ -1,0 +1,40 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { convertOuraToActivity, parseOuraExport } from '../oura';
+
+function exportFolder() {
+  const folder = mkdtempSync(path.join(os.tmpdir(), 'oura-export-'));
+  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  return folder;
+}
+
+describe('parseOuraExport', () => {
+  it('keeps monthly activity files even when another CSV contains only headers', () => {
+    const folder = exportFolder();
+    writeFileSync(path.join(folder, 'daily_activity_01.csv'), 'day,steps\n2026-01-31,0\n');
+    writeFileSync(path.join(folder, 'daily_activity_02.csv'), 'day,steps\n2026-02-01,120\n');
+    writeFileSync(path.join(folder, 'daily_activity_03.csv'), 'day,steps\n');
+
+    const data = parseOuraExport(folder);
+    expect(convertOuraToActivity(data).map(({ date, steps }) => [date, steps])).toEqual([
+      ['2026-01-31', 0],
+      ['2026-02-01', 120],
+    ]);
+    expect(data.dateRange).toEqual({ start: '2026-01-31', end: '2026-02-01' });
+  });
+
+  it('combines array and wrapped daily sleep exports and reports their full date range', () => {
+    const folder = exportFolder();
+    writeFileSync(path.join(folder, 'daily_sleep_01.json'), JSON.stringify([{ day: '2026-01-31', score: 81 }]));
+    writeFileSync(path.join(folder, 'daily_sleep_02.json'), JSON.stringify({ data: [{ day: '2026-02-01', score: 74 }] }));
+
+    const data = parseOuraExport(folder);
+    expect(convertOuraToActivity(data).map(({ date, sleepScore }) => [date, sleepScore])).toEqual([
+      ['2026-01-31', 81],
+      ['2026-02-01', 74],
+    ]);
+    expect(data.dateRange).toEqual({ start: '2026-01-31', end: '2026-02-01' });
+  });
+});
