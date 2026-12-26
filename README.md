@@ -61,6 +61,8 @@ cp .env.example .env.local   # add OPENROUTER_API_KEY for live model streaming
 npm run dev
 ```
 
+Keep monthly Oura exports together in the same folder. Sync combines the files and skips JSON rows without a date in the expected format. Heart rate rows use `timestamp`. Other Oura records use `day`.
+
 Open http://localhost:3000 and `/tools/agent`. Put files under `/data` (Bloodwork, Body Scan, Activity) and click **Sync Data**.
 
 ## Evals and smoke

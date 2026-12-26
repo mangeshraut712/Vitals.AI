@@ -101,18 +101,19 @@ function extractDate(dateStr: string): string {
   return match ? match[1] : '';
 }
 
-function parseJsonFile<T>(filePath: string): T[] {
+function parseJsonFile<T>(filePath: string, dateField: keyof T): T[] {
   try {
     const content = fs.readFileSync(filePath, 'utf-8');
     const data = JSON.parse(content);
 
-    // Handle both array format and object with data array
-    if (Array.isArray(data)) {
-      return data;
-    } else if (data.data && Array.isArray(data.data)) {
-      return data.data;
-    }
-    return [];
+    const rows = Array.isArray(data) ? data : data?.data;
+    if (!Array.isArray(rows)) return [];
+
+    // A bad row in one monthly file must not abort conversion of the entire folder.
+    return rows.filter((row: T | null) => {
+      const date = row?.[dateField];
+      return typeof date === 'string' && extractDate(date) !== '';
+    });
   } catch {
     return [];
   }
@@ -162,19 +163,19 @@ export function parseOuraExport(folderPath: string): OuraData {
     if (lowerFile.endsWith('.json')) {
       // Parse JSON files
       if (lowerFile.includes('readiness')) {
-        const count = appendRecords(result.readiness, parseJsonFile<OuraDailyReadiness>(filePath));
+        const count = appendRecords(result.readiness, parseJsonFile<OuraDailyReadiness>(filePath, 'day'));
         console.log(`[Oura] Parsed ${count} readiness records`);
       } else if (dailySleep) {
-        const count = appendRecords(result.sleepScores, parseJsonFile<OuraDailySleep>(filePath));
+        const count = appendRecords(result.sleepScores, parseJsonFile<OuraDailySleep>(filePath, 'day'));
         console.log(`[Oura] Parsed ${count} daily sleep scores`);
       } else if (lowerFile.includes('sleep') && !lowerFile.includes('daily')) {
-        const count = appendRecords(result.sleeps, parseJsonFile<OuraSleep>(filePath));
+        const count = appendRecords(result.sleeps, parseJsonFile<OuraSleep>(filePath, 'day'));
         console.log(`[Oura] Parsed ${count} sleep records`);
       } else if (lowerFile.includes('activity')) {
-        const count = appendRecords(result.activities, parseJsonFile<OuraDailyActivity>(filePath));
+        const count = appendRecords(result.activities, parseJsonFile<OuraDailyActivity>(filePath, 'day'));
         console.log(`[Oura] Parsed ${count} activity records`);
       } else if (lowerFile.includes('heart_rate') || lowerFile.includes('heartrate')) {
-        const count = appendRecords(result.heartRates, parseJsonFile<OuraHeartRate>(filePath));
+        const count = appendRecords(result.heartRates, parseJsonFile<OuraHeartRate>(filePath, 'timestamp'));
         console.log(`[Oura] Parsed ${count} heart rate records`);
       }
     } else if (lowerFile.endsWith('.csv')) {

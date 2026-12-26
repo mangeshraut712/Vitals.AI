@@ -11,6 +11,45 @@ function exportFolder() {
 }
 
 describe('parseOuraExport', () => {
+  it.each([false, true])('skips malformed rows without losing other months (wrapped: %s)', (wrapped) => {
+    const folder = exportFolder();
+    const rows = [
+      null, {}, 'missing', { day: 12 }, { day: {} }, { day: 'unknown' },
+      { day: '2026-01-31', steps: 0 },
+    ];
+    writeFileSync(path.join(folder, 'daily_activity_01.json'),
+      JSON.stringify(wrapped ? { data: rows } : rows));
+    writeFileSync(path.join(folder, 'daily_activity_02.json'),
+      JSON.stringify([{ day: '2026-02-01', steps: 90 }]));
+
+    const data = parseOuraExport(folder);
+    expect(data.activities).toHaveLength(2);
+    expect(data.dateRange).toEqual({ start: '2026-01-31', end: '2026-02-01' });
+    expect(convertOuraToActivity(data).map(({ date, steps }) => [date, steps])).toEqual([
+      ['2026-01-31', 0], ['2026-02-01', 90],
+    ]);
+  });
+
+  it('keeps valid daily series and timestamped heart rates beside incomplete records', () => {
+    const folder = exportFolder();
+    const day = '2026-02-01';
+    const reading = { timestamp: day + 'T12:00:00Z', bpm: 71, source: 'awake' };
+    for (const [name, record] of Object.entries({
+      daily_readiness: { day, score: 0 },
+      daily_sleep: { day, score: 77 },
+      sleep: { day, total_sleep_duration: 25200 },
+      heart_rate: reading,
+    })) {
+      writeFileSync(path.join(folder, name + '.json'), JSON.stringify({ data: [null, record, {}] }));
+    }
+
+    const data = parseOuraExport(folder);
+    expect(data.heartRates).toEqual([reading]);
+    expect(convertOuraToActivity(data)).toMatchObject([
+      { date: day, recovery: 0, sleepScore: 77, sleepHours: 7 },
+    ]);
+  });
+
   it('keeps monthly activity files even when another CSV contains only headers', () => {
     const folder = exportFolder();
     writeFileSync(path.join(folder, 'daily_activity_01.csv'), 'day,steps\n2026-01-31,0\n');
