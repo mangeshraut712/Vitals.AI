@@ -64,6 +64,88 @@ describe('parseFitbitExport', () => {
     expect(data.dateRange).toEqual({ start: '2024-01-14', end: '2024-01-15' });
   });
 
+  it('keeps valid samples when a Takeout file contains malformed date fields', () => {
+    writeJson('steps-2024.json', [
+      null,
+      { dateTime: 20240301, value: 99 },
+      { dateTime: '03/01/24 08:00:00', value: 7 },
+    ]);
+
+    const data = parseFitbitExport(dir);
+    expect(data.dateRange).toEqual({ start: '2024-03-01', end: '2024-03-01' });
+    expect(convertFitbitToActivity(data)).toMatchObject([{ date: '2024-03-01', steps: 7 }]);
+  });
+
+  it('warns once per affected file without logging names or rejected values', () => {
+    const sample = { dateTime: '2024-03-01', value: 2 };
+    writeJson('steps-a.json', [null, 'invalid', sample, []]);
+    writeJson('steps-b.json', [false]);
+    writeJson('steps-c.json', [sample]);
+    expect(parseFitbitExport(dir).steps).toEqual([sample, sample]);
+    expect(vi.mocked(console.warn).mock.calls.map(([message]) => message).sort()).toEqual([
+      '[Fitbit] Skipped 1 non-object row in a JSON file.',
+      '[Fitbit] Skipped 3 non-object rows in a JSON file.',
+    ]);
+  });
+
+  it('warns only once per import when a file matches two categories', () => {
+    const sample = { dateTime: '2024-03-01', value: 2 };
+    writeJson('activity_steps-2024.json', [null, sample]);
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const data = parseFitbitExport(dir);
+      expect(data.steps).toEqual([sample]);
+      expect(data.activities).toEqual([sample]);
+      expect(console.warn).toHaveBeenCalledTimes(attempt);
+    }
+  });
+
+  it('falls back to deep HRV if the daily reading rounds to zero', () => {
+    writeJson('hrv.json', [
+      { dateTime: '2024-03-01', value: { dailyRmssd: 0.1, deepRmssd: 42 } },
+      { dateTime: '2024-03-02', value: { dailyRmssd: 0.5, deepRmssd: 42 } },
+      { dateTime: '2024-03-03', value: { dailyRmssd: 0.1, deepRmssd: 0.1 } },
+    ]);
+    expect(convertFitbitToActivity(parseFitbitExport(dir))).toMatchObject([
+      { date: '2024-03-01', hrv: 42 },
+      { date: '2024-03-02', hrv: 1 },
+    ]);
+  });
+
+  it('excludes impossible dates from the range and totals without shifting local days', () => {
+    writeJson('steps-2024.json', [
+      { dateTime: '02/29/23 12:00:00', value: 200 },
+      { dateTime: '02/29/2024 13:00:00', value: 4 },
+      { dateTime: '2024-02-29T23:59:00-08:00', value: 6 },
+      { dateTime: '02/29/24 8:15:00 PM', value: 2 },
+      { dateTime: '2024-02-290', value: 100 },
+      { dateTime: '2024-02-29Tinvalid', value: 100 },
+      { dateTime: '02/29/24 26:20:00', value: 100 },
+      { dateTime: '2024-04-31', value: 50 },
+    ]);
+
+    const data = parseFitbitExport(dir);
+    expect(data.dateRange).toEqual({ start: '2024-02-29', end: '2024-02-29' });
+    expect(convertFitbitToActivity(data)).toMatchObject([{ date: '2024-02-29', steps: 12 }]);
+  });
+
+  it('keeps good readings when adjacent records have no measurement', () => {
+    const dateTime = '2024-01-20';
+    writeJson('sleep-2024.json', [sleep(dateTime, 360), { dateOfSleep: dateTime, mainSleep: true }]);
+    writeJson('resting_heart_rate.json', [
+      { dateTime, value: { value: 58 } },
+      { dateTime, value: null },
+    ]);
+    writeJson('hrv.json', [
+      { dateTime, value: { dailyRmssd: 34 } },
+      { dateTime },
+      { dateTime, value: {} },
+    ]);
+    writeJson('steps.json', [{ dateTime, value: 0 }]);
+    expect(convertFitbitToActivity(parseFitbitExport(dir))).toMatchObject([
+      { date: dateTime, rhr: 58, hrv: 34, steps: 0, sleepHours: 6 },
+    ]);
+  });
+
   it('includes HRV dates in the export date range', () => {
     writeJson('Global Export Data/hrv-2024-01-20.json', [
       { dateTime: '2024-01-20T00:00:00', value: { dailyRmssd: 30, deepRmssd: 0 } },
@@ -206,7 +288,10 @@ describe('convertFitbitToActivity', () => {
       hrvRecords: [
         { dateTime: '2024-01-21', value: { dailyRmssd: 0, deepRmssd: 0 } },
         { dateTime: '2024-01-22', value: { dailyRmssd: Number.NaN, deepRmssd: Number.NaN } },
-        { dateTime: '2024-01-23', value: {} as { dailyRmssd: number; deepRmssd: number } },
+        { dateTime: '2024-01-23', value: {} },
+        { dateTime: '2024-01-24' },
+        { dateTime: '2024-01-25', value: null },
+        { dateTime: '2024-01-26', value: { dailyRmssd: null, deepRmssd: 42 } },
         { dateTime: '2024-01-20T00:00:00', value: { dailyRmssd: 30, deepRmssd: 0 } },
         { dateTime: '2024-01-15T00:00:00', value: { dailyRmssd: 36.4, deepRmssd: 40 } },
       ],
@@ -224,6 +309,7 @@ describe('convertFitbitToActivity', () => {
     expect(rows).toEqual([
       expect.objectContaining({ date: '2024-01-15', steps: 1230, hrv: 36, rhr: 0, sleepHours: 0 }),
       expect.objectContaining({ date: '2024-01-20', hrv: 30, rhr: 0, sleepHours: 0 }),
+      expect.objectContaining({ date: '2024-01-26', hrv: 42, rhr: 0, sleepHours: 0 }),
     ]);
   });
 });

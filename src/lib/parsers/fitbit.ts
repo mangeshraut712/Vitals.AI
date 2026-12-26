@@ -32,18 +32,18 @@ interface FitbitSleepRecord {
 
 interface FitbitRestingHeartRateRecord {
   dateTime: string;
-  value: {
-    value: number;
-    date: string;
-  };
+  value?: {
+    value?: number | null;
+    date?: string;
+  } | null;
 }
 
 interface FitbitHrvRecord {
   dateTime: string;
-  value: {
-    dailyRmssd: number;
-    deepRmssd: number;
-  };
+  value?: {
+    dailyRmssd?: number | null;
+    deepRmssd?: number | null;
+  } | null;
 }
 
 interface FitbitStepsRecord {
@@ -75,33 +75,46 @@ export interface FitbitData {
 
 // ===== Helper Functions =====
 
-function extractDate(dateStr: string): string {
-  // Fitbit dates can be in various formats
-  // "2024-01-15" or "01/15/24" or "2024-01-15T08:30:00.000"
-  if (!dateStr) return '';
+// Validate the clock separately so a UTC offset never changes the recorded day.
+const time24 = /^[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?$/i;
+const time12 = /^ (?:0?[1-9]|1[0-2]):[0-5]\d(?::[0-5]\d)? [AP]M$/i;
 
-  // ISO format
-  const isoMatch = dateStr.match(/^(\d{4}-\d{2}-\d{2})/);
-  if (isoMatch) return isoMatch[1];
-
-  // US format MM/DD/YY or MM/DD/YYYY, optionally followed by a time (Takeout)
-  const usMatch = dateStr.match(/^(\d{2})\/(\d{2})\/(\d{2,4})(?:\s|$)/);
-  if (usMatch) {
-    const year = usMatch[3].length === 2 ? `20${usMatch[3]}` : usMatch[3];
-    return `${year}-${usMatch[1]}-${usMatch[2]}`;
+function extractDate(dateStr: unknown): string {
+  if (typeof dateStr !== 'string') return '';
+  const value = dateStr.trim();
+  const iso = value.match(/^\d{4}-\d{2}-\d{2}/);
+  let day: string;
+  if (iso) {
+    day = iso[0];
+    if (value.length > day.length && !time24.test(value.slice(day.length))) return '';
+  } else {
+    const us = value.match(/^(\d{2})\/(\d{2})\/(\d{4}|\d{2})/);
+    if (!us) return '';
+    const time = value.slice(us[0].length);
+    if (time && !time24.test(time) && !time12.test(time)) return '';
+    const year = us[3].length === 2 ? `20${us[3]}` : us[3];
+    day = `${year}-${us[1]}-${us[2]}`;
   }
 
-  return '';
+  // A round trip catches dates that Date.parse silently rolls into the next month.
+  const ms = Date.parse(day + 'T00:00:00Z');
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === day ? day : '';
 }
 
-function parseJsonFile<T>(filePath: string): T[] {
+function parseJsonFile<T>(filePath: string, warnedFiles: Set<string>): T[] {
   try {
     const content = fs.readFileSync(filePath, 'utf-8');
     const data = JSON.parse(content);
 
-    // Handle both array format and nested array
+    // Skip malformed rows without discarding other samples from this file.
     if (Array.isArray(data)) {
-      return data;
+      const records = data.filter((row) => row !== null && typeof row === 'object' && !Array.isArray(row));
+      const skipped = data.length - records.length;
+      if (skipped && !warnedFiles.has(filePath)) {
+        warnedFiles.add(filePath);
+        console.warn(`[Fitbit] Skipped ${skipped} non-object row${skipped === 1 ? '' : 's'} in a JSON file.`);
+      }
+      return records;
     }
     return [];
   } catch {
@@ -154,10 +167,13 @@ export function parseFitbitExport(folderPath: string): FitbitData {
     return result;
   }
 
+  // A filename may match multiple categories in this import.
+  const warnedFiles = new Set<string>();
+
   // Find and parse sleep files
   const sleepFiles = findJsonFiles(folderPath, 'sleep-');
   for (const file of sleepFiles) {
-    const sleeps = parseJsonFile<FitbitSleepRecord>(file);
+    const sleeps = parseJsonFile<FitbitSleepRecord>(file, warnedFiles);
     result.sleeps.push(...sleeps);
   }
   console.log(`[Fitbit] Parsed ${result.sleeps.length} sleep records from ${sleepFiles.length} files`);
@@ -165,7 +181,7 @@ export function parseFitbitExport(folderPath: string): FitbitData {
   // Find and parse resting heart rate files
   const rhrFiles = findJsonFiles(folderPath, 'resting_heart_rate');
   for (const file of rhrFiles) {
-    const rhrs = parseJsonFile<FitbitRestingHeartRateRecord>(file);
+    const rhrs = parseJsonFile<FitbitRestingHeartRateRecord>(file, warnedFiles);
     result.restingHeartRates.push(...rhrs);
   }
   console.log(`[Fitbit] Parsed ${result.restingHeartRates.length} resting HR records`);
@@ -173,7 +189,7 @@ export function parseFitbitExport(folderPath: string): FitbitData {
   // Find and parse HRV files
   const hrvFiles = findJsonFiles(folderPath, 'hrv');
   for (const file of hrvFiles) {
-    const hrvs = parseJsonFile<FitbitHrvRecord>(file);
+    const hrvs = parseJsonFile<FitbitHrvRecord>(file, warnedFiles);
     result.hrvRecords.push(...hrvs);
   }
   console.log(`[Fitbit] Parsed ${result.hrvRecords.length} HRV records`);
@@ -181,7 +197,7 @@ export function parseFitbitExport(folderPath: string): FitbitData {
   // Find and parse steps files
   const stepsFiles = findJsonFiles(folderPath, 'steps');
   for (const file of stepsFiles) {
-    const steps = parseJsonFile<FitbitStepsRecord>(file);
+    const steps = parseJsonFile<FitbitStepsRecord>(file, warnedFiles);
     result.steps.push(...steps);
   }
   console.log(`[Fitbit] Parsed ${result.steps.length} steps records`);
@@ -193,7 +209,7 @@ export function parseFitbitExport(folderPath: string): FitbitData {
     if (file.toLowerCase().includes('exercise') || file.toLowerCase().includes('workout')) {
       continue;
     }
-    const activities = parseJsonFile<FitbitActivitySummary>(file);
+    const activities = parseJsonFile<FitbitActivitySummary>(file, warnedFiles);
     result.activities.push(...activities);
   }
   console.log(`[Fitbit] Parsed ${result.activities.length} activity records`);
@@ -227,7 +243,7 @@ export function convertFitbitToActivity(fitbitData: FitbitData): ActivityData[] 
   // Process sleep data
   for (const sleep of fitbitData.sleeps) {
     // Only use main sleep records
-    if (!sleep.mainSleep) continue;
+    if (!sleep.mainSleep || !Number.isFinite(sleep.minutesAsleep)) continue;
 
     const date = extractDate(sleep.dateOfSleep);
     if (!date) continue;
@@ -253,16 +269,17 @@ export function convertFitbitToActivity(fitbitData: FitbitData): ActivityData[] 
   // Add resting heart rate
   for (const rhr of fitbitData.restingHeartRates) {
     const date = extractDate(rhr.dateTime);
-    if (!date) continue;
+    const reading = rhr.value?.value;
+    if (!date || typeof reading !== 'number' || !Number.isFinite(reading)) continue;
 
     const existing = dataByDate.get(date);
     if (existing) {
-      existing.rhr = rhr.value.value;
+      existing.rhr = reading;
     } else {
       dataByDate.set(date, {
         date,
         hrv: 0,
-        rhr: rhr.value.value,
+        rhr: reading,
         sleepHours: 0,
         sleepScore: undefined,
         sleepConsistency: undefined,
@@ -278,16 +295,18 @@ export function convertFitbitToActivity(fitbitData: FitbitData): ActivityData[] 
     const date = extractDate(hrv.dateTime);
     if (!date) continue;
 
-    // Use dailyRmssd as HRV value
-    const hrvValue = Math.round(hrv.value.dailyRmssd || hrv.value.deepRmssd || 0);
+    // A malformed later sample must not erase a usable reading on the same day.
+    const hrvValue = [hrv.value?.dailyRmssd, hrv.value?.deepRmssd]
+      .filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
+      .map(Math.round)
+      .find((value) => value > 0);
+    if (hrvValue === undefined) continue;
+
     const existing = dataByDate.get(date);
     if (existing) {
       existing.hrv = hrvValue;
       continue;
     }
-
-    // Steps are applied later, so an HRV-only day is created only for a usable reading.
-    if (!Number.isFinite(hrvValue) || hrvValue <= 0) continue;
 
     dataByDate.set(date, {
       date,
