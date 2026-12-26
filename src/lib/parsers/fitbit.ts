@@ -101,7 +101,7 @@ function extractDate(dateStr: unknown): string {
   return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === day ? day : '';
 }
 
-function parseJsonFile<T>(filePath: string): T[] {
+function parseJsonFile<T>(filePath: string, warnedFiles: Set<string>): T[] {
   try {
     const content = fs.readFileSync(filePath, 'utf-8');
     const data = JSON.parse(content);
@@ -110,7 +110,8 @@ function parseJsonFile<T>(filePath: string): T[] {
     if (Array.isArray(data)) {
       const records = data.filter((row) => row !== null && typeof row === 'object' && !Array.isArray(row));
       const skipped = data.length - records.length;
-      if (skipped) {
+      if (skipped && !warnedFiles.has(filePath)) {
+        warnedFiles.add(filePath);
         console.warn(`[Fitbit] Skipped ${skipped} non-object row${skipped === 1 ? '' : 's'} in a JSON file.`);
       }
       return records;
@@ -166,10 +167,13 @@ export function parseFitbitExport(folderPath: string): FitbitData {
     return result;
   }
 
+  // A filename may match multiple categories in this import.
+  const warnedFiles = new Set<string>();
+
   // Find and parse sleep files
   const sleepFiles = findJsonFiles(folderPath, 'sleep-');
   for (const file of sleepFiles) {
-    const sleeps = parseJsonFile<FitbitSleepRecord>(file);
+    const sleeps = parseJsonFile<FitbitSleepRecord>(file, warnedFiles);
     result.sleeps.push(...sleeps);
   }
   console.log(`[Fitbit] Parsed ${result.sleeps.length} sleep records from ${sleepFiles.length} files`);
@@ -177,7 +181,7 @@ export function parseFitbitExport(folderPath: string): FitbitData {
   // Find and parse resting heart rate files
   const rhrFiles = findJsonFiles(folderPath, 'resting_heart_rate');
   for (const file of rhrFiles) {
-    const rhrs = parseJsonFile<FitbitRestingHeartRateRecord>(file);
+    const rhrs = parseJsonFile<FitbitRestingHeartRateRecord>(file, warnedFiles);
     result.restingHeartRates.push(...rhrs);
   }
   console.log(`[Fitbit] Parsed ${result.restingHeartRates.length} resting HR records`);
@@ -185,7 +189,7 @@ export function parseFitbitExport(folderPath: string): FitbitData {
   // Find and parse HRV files
   const hrvFiles = findJsonFiles(folderPath, 'hrv');
   for (const file of hrvFiles) {
-    const hrvs = parseJsonFile<FitbitHrvRecord>(file);
+    const hrvs = parseJsonFile<FitbitHrvRecord>(file, warnedFiles);
     result.hrvRecords.push(...hrvs);
   }
   console.log(`[Fitbit] Parsed ${result.hrvRecords.length} HRV records`);
@@ -193,7 +197,7 @@ export function parseFitbitExport(folderPath: string): FitbitData {
   // Find and parse steps files
   const stepsFiles = findJsonFiles(folderPath, 'steps');
   for (const file of stepsFiles) {
-    const steps = parseJsonFile<FitbitStepsRecord>(file);
+    const steps = parseJsonFile<FitbitStepsRecord>(file, warnedFiles);
     result.steps.push(...steps);
   }
   console.log(`[Fitbit] Parsed ${result.steps.length} steps records`);
@@ -205,7 +209,7 @@ export function parseFitbitExport(folderPath: string): FitbitData {
     if (file.toLowerCase().includes('exercise') || file.toLowerCase().includes('workout')) {
       continue;
     }
-    const activities = parseJsonFile<FitbitActivitySummary>(file);
+    const activities = parseJsonFile<FitbitActivitySummary>(file, warnedFiles);
     result.activities.push(...activities);
   }
   console.log(`[Fitbit] Parsed ${result.activities.length} activity records`);
@@ -292,11 +296,11 @@ export function convertFitbitToActivity(fitbitData: FitbitData): ActivityData[] 
     if (!date) continue;
 
     // A malformed later sample must not erase a usable reading on the same day.
-    const reading = [hrv.value?.dailyRmssd, hrv.value?.deepRmssd]
-      .find((value): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0);
-    if (reading === undefined) continue;
-    const hrvValue = Math.round(reading);
-    if (hrvValue <= 0) continue;
+    const hrvValue = [hrv.value?.dailyRmssd, hrv.value?.deepRmssd]
+      .filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
+      .map(Math.round)
+      .find((value) => value > 0);
+    if (hrvValue === undefined) continue;
 
     const existing = dataByDate.get(date);
     if (existing) {

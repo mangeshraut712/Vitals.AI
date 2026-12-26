@@ -88,6 +88,29 @@ describe('parseFitbitExport', () => {
     ]);
   });
 
+  it('warns only once per import when a file matches two categories', () => {
+    const sample = { dateTime: '2024-03-01', value: 2 };
+    writeJson('activity_steps-2024.json', [null, sample]);
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const data = parseFitbitExport(dir);
+      expect(data.steps).toEqual([sample]);
+      expect(data.activities).toEqual([sample]);
+      expect(console.warn).toHaveBeenCalledTimes(attempt);
+    }
+  });
+
+  it('falls back to deep HRV if the daily reading rounds to zero', () => {
+    writeJson('hrv.json', [
+      { dateTime: '2024-03-01', value: { dailyRmssd: 0.1, deepRmssd: 42 } },
+      { dateTime: '2024-03-02', value: { dailyRmssd: 0.5, deepRmssd: 42 } },
+      { dateTime: '2024-03-03', value: { dailyRmssd: 0.1, deepRmssd: 0.1 } },
+    ]);
+    expect(convertFitbitToActivity(parseFitbitExport(dir))).toMatchObject([
+      { date: '2024-03-01', hrv: 42 },
+      { date: '2024-03-02', hrv: 1 },
+    ]);
+  });
+
   it('excludes impossible dates from the range and totals without shifting local days', () => {
     writeJson('steps-2024.json', [
       { dateTime: '02/29/23 12:00:00', value: 200 },
