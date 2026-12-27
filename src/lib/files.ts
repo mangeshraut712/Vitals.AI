@@ -191,21 +191,23 @@ function detectActiveTracker(): { file: DataFile; standalone: 'activity' | 'calo
 
     // Check if this tracker folder has data
     let hasData = false;
+    let partialWhoop = false;
     let dataPath = trackerPath;
     let standalone: 'activity' | 'calories' | null = null;
 
     if (tracker.type === 'whoop') {
-      // Whoop: look for subfolders with physiological_cycles.csv
+      // Prefer cycle or sleep exports. Keep workouts and journals as a fallback.
       let subfolders: fs.Dirent[] = [];
       try { subfolders = fs.readdirSync(trackerPath, { withFileTypes: true }); } catch { continue; }
       for (const sub of subfolders) {
         if (sub.isDirectory() && !sub.name.startsWith('.')) {
           const subPath = path.join(trackerPath, sub.name);
-          if (isWhoopFolder(subPath)) {
-            hasData = true;
-            dataPath = subPath;
-            break;
-          }
+          const kind = whoopFolderKind(subPath);
+          if (!kind || (hasData && kind === 'partial')) continue;
+          hasData = true;
+          dataPath = subPath;
+          partialWhoop = kind === 'partial';
+          if (!partialWhoop) break;
         }
       }
     } else if (tracker.type === 'apple') {
@@ -344,9 +346,9 @@ function detectActiveTracker(): { file: DataFile; standalone: 'activity' | 'calo
         trackerType: tracker.type,
       };
       const result = { file, standalone };
-      if (!standalone) return result;
-      // A standalone Withings file must not hide a previously active tracker.
-      fallback = result;
+      if (!standalone && !partialWhoop) return result;
+      // Full exports win. Among partial exports keep the configured tracker order.
+      fallback ??= result;
     }
   }
 
@@ -408,7 +410,7 @@ export function getDataFiles(): DataFile[] {
     for (const file of scanLegacyDataFolder()) {
       // Legacy folder names are hints. Only CSVs handled by parseWhoopFolder
       // should take priority over a known standalone export.
-      if (standaloneRoot && file.trackerType === 'whoop' && !hasWhoopCsv(file.path)) continue;
+      if (standaloneRoot && file.trackerType === 'whoop' && !whoopFolderKind(file.path)) continue;
       dataFiles.push(file);
     }
   }
@@ -556,12 +558,17 @@ function getLegacyFileType(filename: string): FileType {
   return 'unknown';
 }
 
-function hasWhoopCsv(folderPath: string): boolean {
+function whoopFolderKind(folderPath: string): 'standard' | 'partial' | null {
   try {
-    return fs.readdirSync(folderPath, { withFileTypes: true }).some(entry =>
-      !entry.isDirectory() && /(?:physiological_cycles|sleeps|workouts|journal).*\.csv$/i.test(entry.name));
+    let partial = false;
+    for (const entry of fs.readdirSync(folderPath, { withFileTypes: true })) {
+      if (entry.isDirectory() || !entry.name.toLowerCase().endsWith('.csv')) continue;
+      if (/physiological_cycles|sleeps/i.test(entry.name)) return 'standard';
+      if (/workouts|journal/i.test(entry.name)) partial = true;
+    }
+    return partial ? 'partial' : null;
   } catch {
-    return false;
+    return null;
   }
 }
 

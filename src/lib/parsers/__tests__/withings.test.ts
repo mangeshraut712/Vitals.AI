@@ -194,6 +194,45 @@ describe('Withings activity discovery', () => {
     },
   );
 
+  const whoop = 'data/Activity/Whoop/export';
+  it.each(['physiological_notes.csv', 'sleeps.csv/'])(
+    'ignores an unsupported Whoop entry %s when choosing an organized tracker', async file => {
+      fs.mkdirSync(path.join(dir, whoop), { recursive: true });
+      if (file.endsWith('/')) fs.mkdirSync(path.join(dir, whoop, file));
+      else write(whoop + '/' + file, ['date,notes']);
+      fs.mkdirSync(path.join(dir, base), { recursive: true });
+      write(base + '/activities.csv', ['Date,Steps', '2024-01-16,4321']);
+      expect(await discover()).toEqual([path.join(dir, base)]);
+    },
+  );
+
+  it.each(['workouts.csv', 'Journal.CSV'])('keeps organized %s ahead of a standalone root file', async file => {
+    fs.mkdirSync(path.join(dir, whoop), { recursive: true });
+    write(whoop + '/' + file, ['Cycle start time,Workout start time', '2024-01-16 12:00:00,2024-01-16 12:00:00']);
+    fs.mkdirSync(path.join(dir, 'withings data'));
+    write('withings data/activities.csv', ['Date,Steps', '2024-01-16,4321']);
+    expect(await discover()).toEqual([path.join(dir, whoop)]);
+  });
+
+  it('prefers a cycle export over a workout-only folder and standalone Withings data', async () => {
+    const cycles = 'data/Activity/Whoop/full';
+    fs.mkdirSync(path.join(dir, whoop), { recursive: true });
+    fs.mkdirSync(path.join(dir, cycles));
+    write(whoop + '/workouts.csv', ['Workout start time', '2024-01-16 12:00:00']);
+    write(cycles + '/physiological_cycles.csv', ['Cycle start time', '2024-01-16 12:00:00']);
+    fs.mkdirSync(path.join(dir, base), { recursive: true });
+    write(base + '/activities.csv', ['Date,Steps', '2024-01-16,4321']);
+    expect(await discover()).toEqual([path.join(dir, cycles)]);
+  });
+
+  it('does not let a workout-only folder replace a full tracker', async () => {
+    fs.mkdirSync(path.join(dir, whoop), { recursive: true });
+    write(whoop + '/workouts.csv', ['Workout start time', '2024-01-16 12:00:00']);
+    fs.mkdirSync(path.join(dir, base), { recursive: true });
+    write(base + '/aggregates_steps.csv', ['date,value', '2024-01-16,4321']);
+    expect(await discover()).toEqual([path.join(dir, base)]);
+  });
+
   it('keeps standard root exports ahead of standalone files', async () => {
     fs.mkdirSync(path.join(dir, base), { recursive: true });
     fs.mkdirSync(path.join(dir, 'withings data'));
