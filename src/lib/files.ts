@@ -404,7 +404,13 @@ export function getDataFiles(): DataFile[] {
     }
   } else {
     // Fallback: scan root /data folder with old logic for backward compatibility
-    dataFiles.push(...scanLegacyDataFolder());
+    const standaloneRoot = rootKind === 'activity' || rootKind === 'calories';
+    for (const file of scanLegacyDataFolder()) {
+      // Legacy folder names are hints. Only CSVs handled by parseWhoopFolder
+      // should take priority over a known standalone export.
+      if (standaloneRoot && file.trackerType === 'whoop' && !hasWhoopCsv(file.path)) continue;
+      dataFiles.push(file);
+    }
   }
 
   // ── Root-level extras: scan project root for 'withings data' folder and lab PDFs ──
@@ -548,6 +554,15 @@ function getLegacyFileType(filename: string): FileType {
   }
 
   return 'unknown';
+}
+
+function hasWhoopCsv(folderPath: string): boolean {
+  try {
+    return fs.readdirSync(folderPath, { withFileTypes: true }).some(entry =>
+      !entry.isDirectory() && /(?:physiological_cycles|sleeps|workouts|journal).*\.csv$/i.test(entry.name));
+  } catch {
+    return false;
+  }
 }
 
 function getLegacyFolderType(folderPath: string, folderName: string): FileType {

@@ -176,6 +176,24 @@ describe('Withings activity discovery', () => {
     expect(await discover()).toEqual([]);
   });
 
+  it.each(['fitness', 'activity backup', 'whoop-old'])('ignores an unparsed %s folder when a root export exists', async name => {
+    fs.mkdirSync(path.join(dir, 'data', name), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'withings data'));
+    write('data/' + name + '/notes.csv', ['Date,Notes']);
+    write('withings data/activities.csv', ['Date,Steps', '2024-01-16,4321']);
+    expect(await discover()).toEqual([path.join(dir, 'withings data')]);
+  });
+
+  it.each(['physiological_cycles.csv', 'sleeps.csv', 'Workouts.CSV', 'journal.csv'])(
+    'keeps a legacy Whoop export containing %s ahead of a standalone root file', async file => {
+      fs.mkdirSync(path.join(dir, 'data/fitness'), { recursive: true });
+      fs.mkdirSync(path.join(dir, 'withings data'));
+      write('data/fitness/' + file, ['Cycle start time', '2024-01-16 10:00:00']);
+      write('withings data/activities.csv', ['Date,Steps', '2024-01-16,4321']);
+      expect(await discover()).toEqual([path.join(dir, 'data/fitness')]);
+    },
+  );
+
   it('keeps standard root exports ahead of standalone files', async () => {
     fs.mkdirSync(path.join(dir, base), { recursive: true });
     fs.mkdirSync(path.join(dir, 'withings data'));
