@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { appendRecords } from './append-records';
 import type { ActivityData } from '@/lib/store/health-data';
 import { parseCsv, CsvRow } from './csv';
 
@@ -125,13 +126,6 @@ function parseJsonFile<T>(filePath: string, dateField: keyof T): T[] {
   } catch {
     return [];
   }
-}
-
-// Exports may split a series across files. Avoid spreading large heart-rate
-// arrays into push(), which can exceed the runtime's argument limit.
-function appendRecords<T>(target: T[], records: T[]): number {
-  for (const record of records) target.push(record);
-  return records.length;
 }
 
 // ===== Main Parser =====

@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { appendRecords } from './append-records';
 import type { ActivityData } from '@/lib/store/health-data';
 
 /**
@@ -174,7 +175,7 @@ export function parseFitbitExport(folderPath: string): FitbitData {
   const sleepFiles = findJsonFiles(folderPath, 'sleep-');
   for (const file of sleepFiles) {
     const sleeps = parseJsonFile<FitbitSleepRecord>(file, warnedFiles);
-    result.sleeps.push(...sleeps);
+    appendRecords(result.sleeps, sleeps);
   }
   console.log(`[Fitbit] Parsed ${result.sleeps.length} sleep records from ${sleepFiles.length} files`);
 
@@ -182,7 +183,7 @@ export function parseFitbitExport(folderPath: string): FitbitData {
   const rhrFiles = findJsonFiles(folderPath, 'resting_heart_rate');
   for (const file of rhrFiles) {
     const rhrs = parseJsonFile<FitbitRestingHeartRateRecord>(file, warnedFiles);
-    result.restingHeartRates.push(...rhrs);
+    appendRecords(result.restingHeartRates, rhrs);
   }
   console.log(`[Fitbit] Parsed ${result.restingHeartRates.length} resting HR records`);
 
@@ -190,7 +191,7 @@ export function parseFitbitExport(folderPath: string): FitbitData {
   const hrvFiles = findJsonFiles(folderPath, 'hrv');
   for (const file of hrvFiles) {
     const hrvs = parseJsonFile<FitbitHrvRecord>(file, warnedFiles);
-    result.hrvRecords.push(...hrvs);
+    appendRecords(result.hrvRecords, hrvs);
   }
   console.log(`[Fitbit] Parsed ${result.hrvRecords.length} HRV records`);
 
@@ -198,7 +199,7 @@ export function parseFitbitExport(folderPath: string): FitbitData {
   const stepsFiles = findJsonFiles(folderPath, 'steps');
   for (const file of stepsFiles) {
     const steps = parseJsonFile<FitbitStepsRecord>(file, warnedFiles);
-    result.steps.push(...steps);
+    appendRecords(result.steps, steps);
   }
   console.log(`[Fitbit] Parsed ${result.steps.length} steps records`);
 
@@ -210,7 +211,7 @@ export function parseFitbitExport(folderPath: string): FitbitData {
       continue;
     }
     const activities = parseJsonFile<FitbitActivitySummary>(file, warnedFiles);
-    result.activities.push(...activities);
+    appendRecords(result.activities, activities);
   }
   console.log(`[Fitbit] Parsed ${result.activities.length} activity records`);
 

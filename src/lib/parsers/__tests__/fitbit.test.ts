@@ -335,3 +335,10 @@ describe('isFitbitFolder', () => {
     expect(isFitbitFolder(path.join(dir, 'missing'))).toBe(false);
   });
 });
+
+it('retains a single file larger than the runtime argument limit', () => {
+  writeJson('steps-2024.json', Array(150_000).fill({ dateTime: '2024-01-14', value: 1 }));
+  const data = parseFitbitExport(dir);
+  expect(data.steps).toHaveLength(150_000);
+  expect(convertFitbitToActivity(data)[0].steps).toBe(150_000);
+});

@@ -122,3 +122,16 @@ describe('isGoogleFitFolder', () => {
     expect(isGoogleFitFolder(dir)).toBe(true);
   });
 });
+
+it('retains a single file larger than the runtime argument limit', () => {
+  write('heart_rate.csv', [
+    'Start time,BPM',
+    ...Array(150_000).fill('2024-01-14 08:00:00,70'),
+    '2024-01-14 09:00:00,56',
+  ]);
+  write('spo2.csv', ['Start time,SpO2 (%)', ...Array(150_000).fill('2024-01-14 08:00:00,97')]);
+  const data = parseGoogleFitExport(dir);
+  expect(data.oxygenSaturation).toHaveLength(150_000);
+  expect(data.heartRates).toHaveLength(150_001);
+  expect(data.heartRates.at(-1)?.bpm).toBe(56);
+});

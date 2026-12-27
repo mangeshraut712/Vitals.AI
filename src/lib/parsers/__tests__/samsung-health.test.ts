@@ -134,3 +134,19 @@ it('keeps sleep sessions and daily step totals separate from detail exports', ()
   expect(data.activityRecords).toHaveLength(1);
   expect(convertSamsungToActivity(data)[0]).toMatchObject({ steps: 8000, sleepScore: 80 });
 });
+
+it('retains a single file larger than the runtime argument limit', () => {
+  write('com.samsung.shealth.tracker.heart_rate.csv', [
+    'com.samsung.shealth.tracker.heart_rate,6313001,4',
+    'com.samsung.health.heart_rate.start_time,com.samsung.health.heart_rate.heart_rate',
+    ...Array(150_000).fill('2024-01-14 08:00:00.000,70'),
+    '2024-01-14 09:00:00.000,56',
+    '2024-01-15 10:00:00.000,64',
+  ]);
+  const data = parseSamsungExport(dir);
+  expect(data.heartRateRecords).toHaveLength(150_002);
+  expect(convertSamsungToActivity(data)).toMatchObject([
+    { date: '2024-01-14', rhr: 56 },
+    { date: '2024-01-15', rhr: 64 },
+  ]);
+});
