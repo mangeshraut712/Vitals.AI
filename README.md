@@ -67,7 +67,7 @@ Keep monthly Oura exports together in the same folder. Sync combines the files a
 
 Open http://localhost:3000 and `/tools/agent`. Put files under `/data` (Bloodwork, Body Scan, Activity) and click **Sync Data**.
 
-Google Fit imports combine partial daily summaries by date. The last valid step total wins, including an explicit zero. A recorded minimum heart rate takes priority over an average from another row.
+Google Fit imports combine partial daily summaries by date. The last valid step total wins, including an explicit zero. A recorded minimum heart rate takes priority over an average from another row. Sleep totals exclude awake intervals and round to tenths of an hour after adding the day’s segments.
 
 Fitbit imports keep each sample on its local calendar day. Invalid dates and malformed timestamps are excluded from the date range and daily totals. Missing readings do not replace valid readings from the same day. When an array contains entries other than JSON objects, the importer warns once per affected file with the number skipped.
 

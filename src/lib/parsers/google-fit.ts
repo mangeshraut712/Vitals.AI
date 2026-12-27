@@ -139,13 +139,14 @@ function parseDailySummaries(rows: CsvRow[]): GoogleFitDailySummary[] {
 function parseSleepRecords(rows: CsvRow[]): GoogleFitSleepRecord[] {
     return rows.map((row) => {
         const startTime = String(row['Start time'] ?? row['start_time'] ?? '');
+        const durationMs = parseNum(row['Duration (ms)']);
         return {
             date: extractDate(startTime),
             startTime,
             endTime: String(row['End time'] ?? row['end_time'] ?? ''),
             sleepType: String(row['Sleep stage'] ?? row['sleep_type'] ?? 'sleep'),
-            durationMinutes: parseNum(row['Duration (ms)']) !== undefined
-                ? Math.round((parseNum(row['Duration (ms)']) ?? 0) / 60000)
+            durationMinutes: durationMs !== undefined
+                ? durationMs / 60_000
                 : parseNum(row['duration_minutes']),
         };
     }).filter((r) => r.date);
@@ -278,26 +279,25 @@ export function convertGoogleFitToActivity(googleFitData: GoogleFitData): Activi
         dataByDate.set(summary.date, existing);
     }
 
-    // Process sleep records - aggregate by date
-    const sleepByDate = new Map<string, { totalMin: number; stages: string[] }>();
+    // Accumulate milliseconds so short segments are not rounded to whole minutes.
+    const sleepByDate = new Map<string, number>();
     for (const sleep of googleFitData.sleepRecords) {
         if (!sleep.date) continue;
-        const existing = sleepByDate.get(sleep.date) ?? { totalMin: 0, stages: [] };
-        if (sleep.sleepType !== 'awake') {
-            existing.totalMin += sleep.durationMinutes ?? 0;
-        }
-        existing.stages.push(sleep.sleepType);
-        sleepByDate.set(sleep.date, existing);
+        const total = sleepByDate.get(sleep.date) ?? 0;
+        const durationMs = Math.round((sleep.durationMinutes ?? 0) * 60_000);
+        const asleep = sleep.sleepType.trim().toLowerCase() !== 'awake';
+        const ms = asleep && Number.isSafeInteger(durationMs) && durationMs > 0 ? durationMs : 0;
+        sleepByDate.set(sleep.date, total + ms);
     }
 
-    for (const [date, sleepData] of sleepByDate) {
+    for (const [date, totalMs] of sleepByDate) {
         const existing = dataByDate.get(date) ?? {
             date,
             hrv: 0,
             rhr: 0,
             sleepHours: 0,
         };
-        existing.sleepHours = Math.round((sleepData.totalMin / 60) * 10) / 10;
+        existing.sleepHours = Math.round(totalMs / 360_000) / 10;
         dataByDate.set(date, existing);
     }
 
