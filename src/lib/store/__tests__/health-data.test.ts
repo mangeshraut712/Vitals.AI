@@ -312,6 +312,29 @@ describe('HealthDataStore', () => {
     expect(severityByDate['2026-01-05']).toBe('info');
   });
 
+  it('keeps a large activity CSV and the adjacent file in date order', async () => {
+    vi.mocked(getDataFiles).mockReturnValue([
+      { name: 'activity.csv', path: '/data/activity.csv', type: 'activity', extension: '.csv' },
+      { name: 'activity-old.csv', path: '/data/activity-old.csv', type: 'activity', extension: '.csv' },
+    ]);
+    vi.mocked(parseCsv)
+      .mockReturnValueOnce([
+        ...Array(150_000).fill({ date: '2026-01-02', steps: 42 }),
+        { date: '2026-01-03', steps: 99 },
+      ])
+      .mockReturnValueOnce([{ date: '2026-01-01', steps: 0 }]);
+    delete (globalThis as { healthDataStore?: unknown }).healthDataStore;
+
+    const { HealthDataStore } = await import('../health-data');
+    await HealthDataStore.loadAllData();
+    const activity = await HealthDataStore.getActivity();
+
+    expect(activity).toHaveLength(150_002);
+    expect(activity[0].steps).toBe(0);
+    expect(activity[150_000].steps).toBe(42);
+    expect(activity.at(-1)?.steps).toBe(99);
+  });
+
   it('does not treat whitespace or boolean step cells as recorded zeros', async () => {
     vi.mocked(getDataFiles).mockReturnValue([
       {

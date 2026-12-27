@@ -4,6 +4,7 @@ import { averageMeasured, averageRecorded } from '@/lib/activity/measured-values
 import { getDataFiles, TrackerType } from '@/lib/files';
 import { parseTextFile } from '@/lib/parsers/text';
 import { parsePdf } from '@/lib/parsers/pdf';
+import { appendRecords } from '@/lib/parsers/append-records';
 import { parseCsv, CsvRow } from '@/lib/parsers/csv';
 import { parseWhoopFolder, WhoopData } from '@/lib/parsers/whoop';
 import { parseAppleHealthExport, convertAppleHealthToActivity } from '@/lib/parsers/apple-health';
@@ -275,8 +276,7 @@ class HealthDataStoreClass {
       } else if (file.type === 'activity' && file.extension === '.csv') {
         // Track timestamp for activity
         this.data.timestamps.activity = file.lastModified ?? null;
-        const rows = parseCsv(file.path);
-        activityRows.push(...rows);
+        appendRecords(activityRows, parseCsv(file.path));
       } else if (file.type === 'activity_folder' && file.isFolder) {
         // Handle folder-based data exports based on tracker type
         this.data.timestamps.activity = file.lastModified ?? null;
