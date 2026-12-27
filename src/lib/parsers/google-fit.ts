@@ -78,7 +78,11 @@ export interface GoogleFitData {
 // ===== Helper Functions =====
 
 function parseNum(value: unknown): number | undefined {
-    if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return undefined;
+    // Preserve signed decimals and exponents without accepting JS radix prefixes.
+    if (typeof value !== 'number' &&
+        (typeof value !== 'string' || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim()))) {
+        return undefined;
+    }
     const parsed = Number(value);
     return Number.isFinite(parsed) ? parsed : undefined;
 }

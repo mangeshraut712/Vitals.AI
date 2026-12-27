@@ -77,12 +77,18 @@ describe('parseGoogleFitExport', () => {
       '2024-01-16,false,   ,',
       '2024-01-17,+300,+65,',
       '2024-01-17,-2,0.1,',
+      '2024-01-18,+3e2,5.5E1,',
+      '2024-01-18,0b11,0x40,',
+      '2024-01-19,150,,+7.2e1',
+      '2024-01-19,0o77,,0x30',
     ]);
     expect(convertGoogleFitToActivity(parseGoogleFitExport(dir))).toMatchObject([
       { date: '2024-01-14', steps: 120, rhr: 55 },
       { date: '2024-01-15', steps: 0, rhr: 72 },
       { date: '2024-01-16', steps: 24, rhr: 60 },
       { date: '2024-01-17', steps: 300, rhr: 65 },
+      { date: '2024-01-18', steps: 300, rhr: 55 },
+      { date: '2024-01-19', steps: 150, rhr: 72 },
     ]);
   });
 
