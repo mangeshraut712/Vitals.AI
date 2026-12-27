@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { appendRecords } from './append-records';
 import type { ActivityData } from '@/lib/store/health-data';
 import { parseCsvText, CsvRow } from './csv';
 
@@ -265,17 +266,17 @@ export function parseSamsungExport(folderPath: string): SamsungData {
                 const rows = parseSamsungCsv(entryPath);
 
                 if (lowerFile.includes('sleep')) {
-                    result.sleepRecords.push(...parseSleepRecords(rows));
+                    appendRecords(result.sleepRecords, parseSleepRecords(rows));
                 } else if (lowerFile.includes('heart_rate') || lowerFile.includes('heartrate')) {
-                    result.heartRateRecords.push(...parseHeartRateRecords(rows));
+                    appendRecords(result.heartRateRecords, parseHeartRateRecords(rows));
                 } else if (lowerFile.includes('stress')) {
-                    result.stressRecords.push(...parseStressRecords(rows));
+                    appendRecords(result.stressRecords, parseStressRecords(rows));
                 } else if (lowerFile.includes('step') || lowerFile.includes('pedometer') || lowerFile.includes('activity')) {
-                    result.activityRecords.push(...parseActivityRecords(rows));
+                    appendRecords(result.activityRecords, parseActivityRecords(rows));
                 } else if (lowerFile.includes('body_composition') || lowerFile.includes('weight')) {
-                    result.bodyComposition.push(...parseBodyComposition(rows));
+                    appendRecords(result.bodyComposition, parseBodyComposition(rows));
                 } else if (lowerFile.includes('exercise') || lowerFile.includes('workout')) {
-                    result.workouts.push(...parseWorkouts(rows));
+                    appendRecords(result.workouts, parseWorkouts(rows));
                 }
             } catch (error) {
                 console.error(`[Samsung Health] Error parsing ${entry.name}:`, error);
@@ -328,15 +329,13 @@ export function convertSamsungToActivity(samsungData: SamsungData): ActivityData
     }
 
     // Compute daily RHR from heart rate records (min of the day)
-    const hrByDate = new Map<string, number[]>();
+    const minHrByDate = new Map<string, number>();
     for (const hr of samsungData.heartRateRecords) {
         if (!hr.date || !hr.heartRate) continue;
-        const arr = hrByDate.get(hr.date) ?? [];
-        arr.push(hr.heartRate);
-        hrByDate.set(hr.date, arr);
+        minHrByDate.set(hr.date, Math.min(minHrByDate.get(hr.date) ?? Infinity, hr.heartRate));
     }
 
-    for (const [date, hrs] of hrByDate) {
+    for (const [date, minimum] of minHrByDate) {
         const existing = dataByDate.get(date) ?? {
             date,
             hrv: 0,
@@ -344,7 +343,7 @@ export function convertSamsungToActivity(samsungData: SamsungData): ActivityData
             sleepHours: 0,
         };
         if (existing.rhr === 0) {
-            existing.rhr = Math.round(Math.min(...hrs));
+            existing.rhr = Math.round(minimum);
         }
         dataByDate.set(date, existing);
     }

@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { appendRecords } from './append-records';
 import type { ActivityData } from '@/lib/store/health-data';
 import { parseCsv, CsvRow } from './csv';
 
@@ -201,17 +202,17 @@ export function parseGoogleFitExport(folderPath: string): GoogleFitData {
                     lowerFile.includes('daily_summary') ||
                     isDailyMetricsFile(lowerFile)
                 ) {
-                    result.dailySummaries.push(...parseDailySummaries(rows));
+                    appendRecords(result.dailySummaries, parseDailySummaries(rows));
                 } else if (lowerFile.includes('sleep')) {
-                    result.sleepRecords.push(...parseSleepRecords(rows));
+                    appendRecords(result.sleepRecords, parseSleepRecords(rows));
                 } else if (lowerFile.includes('heart_rate') || lowerFile.includes('heartrate')) {
-                    result.heartRates.push(...parseHeartRates(rows));
+                    appendRecords(result.heartRates, parseHeartRates(rows));
                 } else if (lowerFile.includes('activity')) {
-                    result.activities.push(...parseActivities(rows));
+                    appendRecords(result.activities, parseActivities(rows));
                 } else if (lowerFile.includes('spo2') || lowerFile.includes('oxygen')) {
                     // Parse SpO2 data
-                    result.oxygenSaturation.push(
-                        ...rows.map((row) => ({
+                    appendRecords(result.oxygenSaturation,
+                        rows.map((row) => ({
                             date: extractDate(String(row['Start time'] ?? '')),
                             time: String(row['Start time'] ?? ''),
                             spO2: parseNum(row['SpO2 (%)'] ?? row['spo2']),
