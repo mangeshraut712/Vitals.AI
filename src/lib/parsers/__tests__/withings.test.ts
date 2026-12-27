@@ -114,3 +114,177 @@ it('keeps recorded zeros and omits calorie-only dates from daily summaries', () 
     expect.objectContaining({ date: '2024-01-16', steps: 0 }),
   ]);
 });
+
+it.each([
+  ['activities.csv', 'Date,Steps', { steps: 4321 }],
+  ['Daily_Activity.CSV', 'Date,Steps', { steps: 4321 }],
+  ['aggregates_calories_passive.csv', 'date,value', { totalCalories: 4321 }],
+  ['aggregates_calories_earned.csv', 'date,value', { totalCalories: 4321 }],
+] as const)('discovers %s even without weight, sleep or step aggregates', (file, header, expected) => {
+  write(file, [header, '2024-01-16,4321']);
+  expect(parseWithingsExport(dir).activityRecords).toMatchObject([{ date: '2024-01-16', ...expected }]);
+  expect(isWithingsFolder(dir)).toBe(true);
+});
+
+it('ignores raw activity, unrelated files and directories named like exports', () => {
+  write('raw_activity.csv', ['date,value']);
+  write('activity.txt', ['date,value']);
+  fs.mkdirSync(path.join(dir, 'activities.csv'));
+  expect(isWithingsFolder(dir)).toBe(false);
+});
+
+describe('Withings activity discovery', () => {
+  async function discover() {
+    vi.resetModules();
+    vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    const { getDataFiles } = await import('../../files');
+    return getDataFiles().filter(file => file.trackerType).map(file => file.path);
+  }
+
+  const base = 'data/Activity/Withings';
+  it.each([base, base + '/export', 'withings data'])('finds activities in %s', async folder => {
+    fs.mkdirSync(path.join(dir, folder), { recursive: true });
+    write(folder + '/activities.csv', ['Date,Steps', '2024-01-16,4321']);
+    expect(await discover()).toEqual([path.join(dir, folder)]);
+  });
+
+  it.each([
+    ['data/Activity/Google Fit', 'Daily activity metrics.csv', 'aggregates_calories_passive.csv'],
+    [base + '/export', 'aggregates_steps.csv', 'activities.csv'],
+    [base, 'activities.csv', 'aggregates_calories_earned.csv'],
+  ])('keeps %s instead of adding a standalone root export', async (folder, file, extra) => {
+    fs.mkdirSync(path.join(dir, folder), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'withings data'));
+    write(folder + '/' + file, ['Date,Steps', '2024-01-16,4321']);
+    write('withings data/' + extra, ['date,value', '2024-01-16,500']);
+    expect(await discover()).toEqual([path.join(dir, folder)]);
+  });
+
+  it('prefers root step data over an organized calorie-only export', async () => {
+    fs.mkdirSync(path.join(dir, base), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'withings data'));
+    write(base + '/aggregates_calories_earned.csv', ['date,value', '2024-01-16,500']);
+    write('withings data/activities.csv', ['Date,Steps', '2024-01-16,4321']);
+    expect(await discover()).toEqual([path.join(dir, 'withings data')]);
+  });
+
+  it('keeps a legacy activity CSV ahead of a standalone root file', async () => {
+    fs.mkdirSync(path.join(dir, 'data'));
+    fs.mkdirSync(path.join(dir, 'withings data'));
+    write('data/activity.csv', ['date,steps', '2024-01-16,1234']);
+    write('withings data/activities.csv', ['Date,Steps', '2024-01-16,4321']);
+    expect(await discover()).toEqual([]);
+  });
+
+  it.each(['fitness', 'activity backup', 'whoop-old'])('ignores an unparsed %s folder when a root export exists', async name => {
+    fs.mkdirSync(path.join(dir, 'data', name), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'withings data'));
+    write('data/' + name + '/notes.csv', ['Date,Notes']);
+    write('withings data/activities.csv', ['Date,Steps', '2024-01-16,4321']);
+    expect(await discover()).toEqual([path.join(dir, 'withings data')]);
+  });
+
+  it.each(['physiological_cycles.csv', 'sleeps.csv', 'Workouts.CSV', 'journal.csv'])(
+    'keeps a legacy Whoop export containing %s ahead of a standalone root file', async file => {
+      fs.mkdirSync(path.join(dir, 'data/fitness'), { recursive: true });
+      fs.mkdirSync(path.join(dir, 'withings data'));
+      write('data/fitness/' + file, ['Cycle start time', '2024-01-16 10:00:00']);
+      write('withings data/activities.csv', ['Date,Steps', '2024-01-16,4321']);
+      expect(await discover()).toEqual([path.join(dir, 'data/fitness')]);
+    },
+  );
+
+  const direct = 'data/Activity/Whoop';
+  const whoop = direct + '/export';
+  it.each(['physiological_cycles.csv', 'sleeps.csv', 'workouts.csv', 'Journal.CSV'])(
+    'keeps %s in the device setup folder ahead of standalone Withings data', async file => {
+      fs.mkdirSync(path.join(dir, direct), { recursive: true });
+      write(direct + '/' + file, ['Cycle start time,Workout start time,Sleep onset',
+        '2024-01-16 12:00:00,2024-01-16 12:00:00,2024-01-16 12:00:00']);
+      fs.mkdirSync(path.join(dir, base), { recursive: true });
+      write(base + '/activities.csv', ['Date,Steps', '2024-01-16,4321']);
+      expect(await discover()).toEqual([path.join(dir, direct)]);
+    },
+  );
+
+  it.each([
+    ['workouts.csv', 'sleeps.csv', whoop],
+    ['sleeps.csv', 'workouts.csv', direct],
+    ['sleeps.csv', 'physiological_cycles.csv', whoop],
+  ])('chooses a single WHOOP source for direct %s and nested %s', async (loose, nested, expected) => {
+    fs.mkdirSync(path.join(dir, whoop), { recursive: true });
+    write(direct + '/' + loose, ['Sleep onset,Workout start time']);
+    write(whoop + '/' + nested, ['Cycle start time,Workout start time,Sleep onset']);
+    expect(await discover()).toEqual([path.join(dir, expected)]);
+  });
+
+  it.each(['physiological_notes.csv', 'sleeps.csv/'])(
+    'ignores an unsupported Whoop entry %s when choosing an organized tracker', async file => {
+      fs.mkdirSync(path.join(dir, whoop), { recursive: true });
+      if (file.endsWith('/')) fs.mkdirSync(path.join(dir, whoop, file));
+      else write(whoop + '/' + file, ['date,notes']);
+      fs.mkdirSync(path.join(dir, base), { recursive: true });
+      write(base + '/activities.csv', ['Date,Steps', '2024-01-16,4321']);
+      expect(await discover()).toEqual([path.join(dir, base)]);
+    },
+  );
+
+  it.each(['workouts.csv', 'Journal.CSV'])('keeps organized %s ahead of a standalone root file', async file => {
+    fs.mkdirSync(path.join(dir, whoop), { recursive: true });
+    write(whoop + '/' + file, ['Cycle start time,Workout start time', '2024-01-16 12:00:00,2024-01-16 12:00:00']);
+    fs.mkdirSync(path.join(dir, 'withings data'));
+    write('withings data/activities.csv', ['Date,Steps', '2024-01-16,4321']);
+    expect(await discover()).toEqual([path.join(dir, whoop)]);
+  });
+
+  it('prefers a cycle export over a workout-only folder and standalone Withings data', async () => {
+    const cycles = 'data/Activity/Whoop/full';
+    fs.mkdirSync(path.join(dir, whoop), { recursive: true });
+    fs.mkdirSync(path.join(dir, cycles));
+    write(whoop + '/workouts.csv', ['Workout start time', '2024-01-16 12:00:00']);
+    write(cycles + '/physiological_cycles.csv', ['Cycle start time', '2024-01-16 12:00:00']);
+    fs.mkdirSync(path.join(dir, base), { recursive: true });
+    write(base + '/activities.csv', ['Date,Steps', '2024-01-16,4321']);
+    expect(await discover()).toEqual([path.join(dir, cycles)]);
+  });
+
+  it('does not let a workout-only folder replace a full tracker', async () => {
+    fs.mkdirSync(path.join(dir, whoop), { recursive: true });
+    write(whoop + '/workouts.csv', ['Workout start time', '2024-01-16 12:00:00']);
+    fs.mkdirSync(path.join(dir, base), { recursive: true });
+    write(base + '/aggregates_steps.csv', ['date,value', '2024-01-16,4321']);
+    expect(await discover()).toEqual([path.join(dir, base)]);
+  });
+
+  it('keeps standard root exports ahead of standalone files', async () => {
+    fs.mkdirSync(path.join(dir, base), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'withings data'));
+    write(base + '/activities.csv', ['Date,Steps', '2024-01-16,4321']);
+    write('withings data/weight.csv', ['Date,Weight (kg)', '2024-01-16,70']);
+    expect(await discover()).toEqual([path.join(dir, 'withings data')]);
+  });
+
+  it('keeps a standard root export alongside a full tracker', async () => {
+    fs.mkdirSync(path.join(dir, base), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'withings data'));
+    write(base + '/aggregates_steps.csv', ['date,value', '2024-01-16,4321']);
+    write('withings data/weight.csv', ['Date,Weight (kg)', '2024-01-16,70']);
+    expect(await discover()).toEqual([path.join(dir, base), path.join(dir, 'withings data')]);
+  });
+
+  it('keeps an existing nested export ahead of a loose calorie file', async () => {
+    fs.mkdirSync(path.join(dir, base, 'export'), { recursive: true });
+    write(base + '/aggregates_calories_earned.csv', ['date,value', '2024-01-16,500']);
+    write(base + '/export/aggregates_steps.csv', ['date,value', '2024-01-16,4321']);
+    expect(await discover()).toEqual([path.join(dir, base, 'export')]);
+  });
+
+  it('does not let a calorie-only folder mask another active tracker', async () => {
+    const google = 'data/Activity/Google Fit';
+    fs.mkdirSync(path.join(dir, base), { recursive: true });
+    fs.mkdirSync(path.join(dir, google), { recursive: true });
+    write(base + '/aggregates_calories_passive.csv', ['date,value', '2024-01-16,500']);
+    write(google + '/Daily activity metrics.csv', ['Date,Step count', '2024-01-16,4321']);
+    expect(await discover()).toEqual([path.join(dir, google)]);
+  });
+});

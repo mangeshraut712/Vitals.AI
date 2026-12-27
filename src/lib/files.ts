@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { isWhoopFolder } from './parsers/whoop';
-import { isWithingsFolder } from './parsers/withings';
+import { withingsFolderKind } from './parsers/withings';
 import { isSamsungFolder } from './parsers/samsung-health';
 import { isGoogleFitFolder } from './parsers/google-fit';
 
@@ -172,13 +172,14 @@ function scanDirectory(
  * Detect which tracker has data in the Activity folder
  * Returns the first tracker folder that contains data
  */
-function detectActiveTracker(): { trackerType: TrackerType; path: string; files: DataFile[] } | null {
+function detectActiveTracker(): { file: DataFile; standalone: 'activity' | 'calories' | null } | null {
   let activityDirExists = false;
   try { activityDirExists = fs.existsSync(ACTIVITY_DIR); } catch { return null; }
   if (!activityDirExists) {
     return null;
   }
 
+  let fallback: ReturnType<typeof detectActiveTracker> = null;
   for (const tracker of TRACKER_FOLDERS) {
     const trackerPath = path.join(ACTIVITY_DIR, tracker.name);
 
@@ -190,20 +191,33 @@ function detectActiveTracker(): { trackerType: TrackerType; path: string; files:
 
     // Check if this tracker folder has data
     let hasData = false;
+    let partialWhoop = false;
     let dataPath = trackerPath;
+    let standalone: 'activity' | 'calories' | null = null;
 
     if (tracker.type === 'whoop') {
-      // Whoop: look for subfolders with physiological_cycles.csv
+      // Prefer cycle or sleep exports. Keep workouts and journals as a fallback.
       let subfolders: fs.Dirent[] = [];
       try { subfolders = fs.readdirSync(trackerPath, { withFileTypes: true }); } catch { continue; }
       for (const sub of subfolders) {
         if (sub.isDirectory() && !sub.name.startsWith('.')) {
           const subPath = path.join(trackerPath, sub.name);
-          if (isWhoopFolder(subPath)) {
-            hasData = true;
-            dataPath = subPath;
-            break;
-          }
+          const kind = whoopFolderKind(subPath);
+          if (!kind || (hasData && kind === 'partial')) continue;
+          hasData = true;
+          dataPath = subPath;
+          partialWhoop = kind === 'partial';
+          if (!partialWhoop) break;
+        }
+      }
+      // Device setup also directs users to place CSVs directly in Whoop/.
+      // Keep the existing nested selection when both exports have equal priority.
+      if (!hasData || partialWhoop) {
+        const direct = whoopFolderKind(trackerPath);
+        if (direct && (!hasData || direct === 'standard')) {
+          dataPath = trackerPath;
+          hasData = true;
+          partialWhoop = direct === 'partial';
         }
       }
     } else if (tracker.type === 'apple') {
@@ -262,22 +276,29 @@ function detectActiveTracker(): { trackerType: TrackerType; path: string; files:
         }
       }
     } else if (tracker.type === 'withings') {
-      // Withings: look for weight/sleep/activity CSVs
-      if (isWithingsFolder(trackerPath)) {
-        hasData = true;
-      } else {
-        let subfolders: fs.Dirent[] = [];
-        try { subfolders = fs.readdirSync(trackerPath, { withFileTypes: true }); } catch { continue; }
-        for (const sub of subfolders) {
-          if (sub.isDirectory() && !sub.name.startsWith('.')) {
-            const subPath = path.join(trackerPath, sub.name);
-            if (isWithingsFolder(subPath)) {
-              hasData = true;
-              dataPath = subPath;
-              break;
-            }
-          }
+      const folders = [trackerPath];
+      try {
+        for (const entry of fs.readdirSync(trackerPath, { withFileTypes: true })) {
+          if (entry.isDirectory() && !entry.name.startsWith('.')) folders.push(path.join(trackerPath, entry.name));
         }
+      } catch { continue; }
+      let activity: string | undefined;
+      let calories: string | undefined;
+      for (const folder of folders) {
+        const kind = withingsFolderKind(folder);
+        if (kind === 'standard') {
+          hasData = true;
+          dataPath = folder;
+          break;
+        }
+        if (kind === 'activity') activity ??= folder;
+        if (kind === 'calories') calories ??= folder;
+      }
+      const partial = activity ?? calories;
+      if (!hasData && partial) {
+        hasData = true;
+        standalone = activity ? 'activity' : 'calories';
+        dataPath = partial;
       }
     } else if (tracker.type === 'samsung') {
       // Samsung Health: nested CSV structure
@@ -318,7 +339,6 @@ function detectActiveTracker(): { trackerType: TrackerType; path: string; files:
     }
 
     if (hasData) {
-      const files: DataFile[] = [];
       let stats: fs.Stats;
       try {
         stats = fs.statSync(dataPath);
@@ -326,26 +346,23 @@ function detectActiveTracker(): { trackerType: TrackerType; path: string; files:
         return null;
       }
 
-      files.push({
+      const file: DataFile = {
         name: path.basename(dataPath),
         type: 'activity_folder',
         path: dataPath,
         extension: '',
-        size: undefined,
         lastModified: stats.mtime.toISOString(),
         isFolder: true,
         trackerType: tracker.type,
-      });
-
-      return {
-        trackerType: tracker.type,
-        path: dataPath,
-        files,
       };
+      const result = { file, standalone };
+      if (!standalone && !partialWhoop) return result;
+      // Full exports win. Among partial exports keep the configured tracker order.
+      fallback ??= result;
     }
   }
 
-  return null;
+  return fallback;
 }
 
 /**
@@ -375,6 +392,10 @@ export function getDataFiles(): DataFile[] {
     hasOrganizedStructure = false;
   }
 
+  const ROOT_DIR = process.cwd();
+  const ROOT_WITHINGS = path.join(ROOT_DIR, 'withings data');
+  const rootKind = withingsFolderKind(ROOT_WITHINGS);
+
   if (hasOrganizedStructure) {
     // Scan organized folders
 
@@ -388,24 +409,34 @@ export function getDataFiles(): DataFile[] {
 
     // Activity - detect which tracker has data
     const activeTracker = detectActiveTracker();
-    if (activeTracker) {
-      dataFiles.push(...activeTracker.files);
+    const preferRoot = activeTracker?.standalone &&
+      (rootKind === 'standard' || (rootKind === 'activity' && activeTracker.standalone === 'calories'));
+    if (activeTracker && !preferRoot) {
+      dataFiles.push(activeTracker.file);
     }
   } else {
     // Fallback: scan root /data folder with old logic for backward compatibility
-    dataFiles.push(...scanLegacyDataFolder());
+    const standaloneRoot = rootKind === 'activity' || rootKind === 'calories';
+    for (const file of scanLegacyDataFolder()) {
+      // Legacy folder names are hints. Only CSVs handled by parseWhoopFolder
+      // should take priority over a known standalone export.
+      if (standaloneRoot && file.trackerType === 'whoop' && !whoopFolderKind(file.path)) continue;
+      dataFiles.push(file);
+    }
   }
 
   // ── Root-level extras: scan project root for 'withings data' folder and lab PDFs ──
   // This handles the case where the user places files directly in the project root
   // (common when data/ subdirectories are EPERM-blocked on macOS Downloads folder)
-  const ROOT_DIR = process.cwd();
-  const ROOT_WITHINGS = path.join(ROOT_DIR, 'withings data');
   const ROOT_LABTEST = path.join(ROOT_DIR, 'labtest.pdf');
 
   // Check for root-level Withings folder
   try {
-    if (fs.existsSync(ROOT_WITHINGS) && isWithingsFolder(ROOT_WITHINGS)) {
+    // Preserve existing root supplements, but never append a second activity
+    // source just because we can now identify a standalone Withings file.
+    const hasActivity = dataFiles.some(file =>
+      file.type === 'activity_folder' || (file.type === 'activity' && file.extension === '.csv'));
+    if (rootKind && (rootKind === 'standard' || !hasActivity)) {
       let stats: fs.Stats | null = null;
       try { stats = fs.statSync(ROOT_WITHINGS); } catch { /* ignore */ }
       dataFiles.push({
@@ -535,6 +566,20 @@ function getLegacyFileType(filename: string): FileType {
   }
 
   return 'unknown';
+}
+
+function whoopFolderKind(folderPath: string): 'standard' | 'partial' | null {
+  try {
+    let partial = false;
+    for (const entry of fs.readdirSync(folderPath, { withFileTypes: true })) {
+      if (entry.isDirectory() || !entry.name.toLowerCase().endsWith('.csv')) continue;
+      if (/physiological_cycles|sleeps/i.test(entry.name)) return 'standard';
+      if (/workouts|journal/i.test(entry.name)) partial = true;
+    }
+    return partial ? 'partial' : null;
+  } catch {
+    return null;
+  }
 }
 
 function getLegacyFolderType(folderPath: string, folderName: string): FileType {
