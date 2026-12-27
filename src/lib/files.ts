@@ -210,6 +210,16 @@ function detectActiveTracker(): { file: DataFile; standalone: 'activity' | 'calo
           if (!partialWhoop) break;
         }
       }
+      // Device setup also directs users to place CSVs directly in Whoop/.
+      // Keep the existing nested selection when both exports have equal priority.
+      if (!hasData || partialWhoop) {
+        const direct = whoopFolderKind(trackerPath);
+        if (direct && (!hasData || direct === 'standard')) {
+          dataPath = trackerPath;
+          hasData = true;
+          partialWhoop = direct === 'partial';
+        }
+      }
     } else if (tracker.type === 'apple') {
       // Apple Health: look for export.xml directly or in a subfolder
       if (isAppleHealthFolder(trackerPath)) {

@@ -194,7 +194,30 @@ describe('Withings activity discovery', () => {
     },
   );
 
-  const whoop = 'data/Activity/Whoop/export';
+  const direct = 'data/Activity/Whoop';
+  const whoop = direct + '/export';
+  it.each(['physiological_cycles.csv', 'sleeps.csv', 'workouts.csv', 'Journal.CSV'])(
+    'keeps %s in the device setup folder ahead of standalone Withings data', async file => {
+      fs.mkdirSync(path.join(dir, direct), { recursive: true });
+      write(direct + '/' + file, ['Cycle start time,Workout start time,Sleep onset',
+        '2024-01-16 12:00:00,2024-01-16 12:00:00,2024-01-16 12:00:00']);
+      fs.mkdirSync(path.join(dir, base), { recursive: true });
+      write(base + '/activities.csv', ['Date,Steps', '2024-01-16,4321']);
+      expect(await discover()).toEqual([path.join(dir, direct)]);
+    },
+  );
+
+  it.each([
+    ['workouts.csv', 'sleeps.csv', whoop],
+    ['sleeps.csv', 'workouts.csv', direct],
+    ['sleeps.csv', 'physiological_cycles.csv', whoop],
+  ])('chooses a single WHOOP source for direct %s and nested %s', async (loose, nested, expected) => {
+    fs.mkdirSync(path.join(dir, whoop), { recursive: true });
+    write(direct + '/' + loose, ['Sleep onset,Workout start time']);
+    write(whoop + '/' + nested, ['Cycle start time,Workout start time,Sleep onset']);
+    expect(await discover()).toEqual([path.join(dir, expected)]);
+  });
+
   it.each(['physiological_notes.csv', 'sleeps.csv/'])(
     'ignores an unsupported Whoop entry %s when choosing an organized tracker', async file => {
       fs.mkdirSync(path.join(dir, whoop), { recursive: true });
