@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { isWhoopFolder } from './parsers/whoop';
-import { isWithingsFolder } from './parsers/withings';
+import { isWithingsFolder, withingsFolderKind } from './parsers/withings';
 import { isSamsungFolder } from './parsers/samsung-health';
 import { isGoogleFitFolder } from './parsers/google-fit';
 
@@ -179,6 +179,7 @@ function detectActiveTracker(): { trackerType: TrackerType; path: string; files:
     return null;
   }
 
+  let fallback: ReturnType<typeof detectActiveTracker> = null;
   for (const tracker of TRACKER_FOLDERS) {
     const trackerPath = path.join(ACTIVITY_DIR, tracker.name);
 
@@ -191,6 +192,7 @@ function detectActiveTracker(): { trackerType: TrackerType; path: string; files:
     // Check if this tracker folder has data
     let hasData = false;
     let dataPath = trackerPath;
+    let standalone = false;
 
     if (tracker.type === 'whoop') {
       // Whoop: look for subfolders with physiological_cycles.csv
@@ -262,22 +264,29 @@ function detectActiveTracker(): { trackerType: TrackerType; path: string; files:
         }
       }
     } else if (tracker.type === 'withings') {
-      // Withings: look for weight/sleep/activity CSVs
-      if (isWithingsFolder(trackerPath)) {
-        hasData = true;
-      } else {
-        let subfolders: fs.Dirent[] = [];
-        try { subfolders = fs.readdirSync(trackerPath, { withFileTypes: true }); } catch { continue; }
-        for (const sub of subfolders) {
-          if (sub.isDirectory() && !sub.name.startsWith('.')) {
-            const subPath = path.join(trackerPath, sub.name);
-            if (isWithingsFolder(subPath)) {
-              hasData = true;
-              dataPath = subPath;
-              break;
-            }
-          }
+      const folders = [trackerPath];
+      try {
+        for (const entry of fs.readdirSync(trackerPath, { withFileTypes: true })) {
+          if (entry.isDirectory() && !entry.name.startsWith('.')) folders.push(path.join(trackerPath, entry.name));
         }
+      } catch { continue; }
+      let activity: string | undefined;
+      let calories: string | undefined;
+      for (const folder of folders) {
+        const kind = withingsFolderKind(folder);
+        if (kind === 'standard') {
+          hasData = true;
+          dataPath = folder;
+          break;
+        }
+        if (kind === 'activity') activity ??= folder;
+        if (kind === 'calories') calories ??= folder;
+      }
+      const partial = activity ?? calories;
+      if (!hasData && partial) {
+        hasData = true;
+        standalone = true;
+        dataPath = partial;
       }
     } else if (tracker.type === 'samsung') {
       // Samsung Health: nested CSV structure
@@ -337,15 +346,18 @@ function detectActiveTracker(): { trackerType: TrackerType; path: string; files:
         trackerType: tracker.type,
       });
 
-      return {
+      const result = {
         trackerType: tracker.type,
         path: dataPath,
         files,
       };
+      if (!standalone) return result;
+      // A standalone Withings file must not hide a previously active tracker.
+      fallback = result;
     }
   }
 
-  return null;
+  return fallback;
 }
 
 /**

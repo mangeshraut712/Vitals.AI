@@ -114,3 +114,53 @@ it('keeps recorded zeros and omits calorie-only dates from daily summaries', () 
     expect.objectContaining({ date: '2024-01-16', steps: 0 }),
   ]);
 });
+
+it.each([
+  ['activities.csv', 'Date,Steps', { steps: 4321 }],
+  ['Daily_Activity.CSV', 'Date,Steps', { steps: 4321 }],
+  ['aggregates_calories_passive.csv', 'date,value', { totalCalories: 4321 }],
+  ['aggregates_calories_earned.csv', 'date,value', { totalCalories: 4321 }],
+] as const)('discovers %s even without weight, sleep or step aggregates', (file, header, expected) => {
+  write(file, [header, '2024-01-16,4321']);
+  expect(parseWithingsExport(dir).activityRecords).toMatchObject([{ date: '2024-01-16', ...expected }]);
+  expect(isWithingsFolder(dir)).toBe(true);
+});
+
+it('ignores raw activity, unrelated files and directories named like exports', () => {
+  write('raw_activity.csv', ['date,value']);
+  write('activity.txt', ['date,value']);
+  fs.mkdirSync(path.join(dir, 'activities.csv'));
+  expect(isWithingsFolder(dir)).toBe(false);
+});
+
+describe('Withings activity discovery', () => {
+  async function discover() {
+    vi.resetModules();
+    vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    const { getDataFiles } = await import('../../files');
+    return getDataFiles().filter(file => file.trackerType).map(file => file.path);
+  }
+
+  const base = 'data/Activity/Withings';
+  it.each([base, base + '/export', 'withings data'])('finds activities in %s', async folder => {
+    fs.mkdirSync(path.join(dir, folder), { recursive: true });
+    write(folder + '/activities.csv', ['Date,Steps', '2024-01-16,4321']);
+    expect(await discover()).toEqual([path.join(dir, folder)]);
+  });
+
+  it('keeps an existing nested export ahead of a loose calorie file', async () => {
+    fs.mkdirSync(path.join(dir, base, 'export'), { recursive: true });
+    write(base + '/aggregates_calories_earned.csv', ['date,value', '2024-01-16,500']);
+    write(base + '/export/aggregates_steps.csv', ['date,value', '2024-01-16,4321']);
+    expect(await discover()).toEqual([path.join(dir, base, 'export')]);
+  });
+
+  it('does not let a calorie-only folder mask another active tracker', async () => {
+    const google = 'data/Activity/Google Fit';
+    fs.mkdirSync(path.join(dir, base), { recursive: true });
+    fs.mkdirSync(path.join(dir, google), { recursive: true });
+    write(base + '/aggregates_calories_passive.csv', ['date,value', '2024-01-16,500']);
+    write(google + '/Daily activity metrics.csv', ['Date,Step count', '2024-01-16,4321']);
+    expect(await discover()).toEqual([path.join(dir, google)]);
+  });
+});

@@ -144,6 +144,15 @@ function parseSleepRecords(rows: CsvRow[]): WithingsSleepRecord[] {
     })).filter((r) => r.date);
 }
 
+function isActivityFile(name: string): boolean {
+    return name === 'activities.csv' ||
+        (name.endsWith('.csv') && name.includes('activity') && !name.startsWith('raw_'));
+}
+
+function isCalorieFile(name: string): boolean {
+    return name === 'aggregates_calories_passive.csv' || name === 'aggregates_calories_earned.csv';
+}
+
 function parseActivityRecords(rows: CsvRow[]): WithingsActivityRecord[] {
     return rows.map((row) => ({
         date: extractDate(String(row['Date'] ?? row['date'] ?? '')),
@@ -207,7 +216,7 @@ export function parseWithingsExport(folderPath: string): WithingsData {
             } else if (lowerFile.includes('sleep') && !lowerFile.startsWith('raw_')) {
                 result.sleepRecords = parseSleepRecords(rows);
                 console.log(`[Withings] Parsed ${result.sleepRecords.length} sleep records`);
-            } else if (lowerFile === 'activities.csv' || (lowerFile.includes('activity') && !lowerFile.startsWith('raw_'))) {
+            } else if (isActivityFile(lowerFile)) {
                 result.activityRecords = parseActivityRecords(rows);
                 console.log(`[Withings] Parsed ${result.activityRecords.length} activity records`);
             } else if (lowerFile === 'aggregates_steps.csv') {
@@ -218,7 +227,7 @@ export function parseWithingsExport(folderPath: string): WithingsData {
                     if (d && v !== undefined) stepsByDate.set(d, v);
                 }
                 console.log(`[Withings] Parsed ${stepsByDate.size} step records`);
-            } else if (lowerFile === 'aggregates_calories_passive.csv' || lowerFile === 'aggregates_calories_earned.csv') {
+            } else if (isCalorieFile(lowerFile)) {
                 for (const row of rows) {
                     const d = extractDate(String(row['date'] ?? row['Date'] ?? ''));
                     const v = parseNum(row['value'] ?? row['Value']);
@@ -325,25 +334,26 @@ export function convertWithingsToActivity(withingsData: WithingsData): ActivityD
     return activityData;
 }
 
-/**
- * Check if a folder contains Withings export data
- */
-export function isWithingsFolder(folderPath: string): boolean {
+/** Standalone activity exports should not displace an existing tracker. */
+export function withingsFolderKind(folderPath: string): 'standard' | 'activity' | 'calories' | null {
     try {
-        if (!fs.existsSync(folderPath) || !fs.statSync(folderPath).isDirectory()) {
-            return false;
+        let fallback: 'activity' | 'calories' | null = null;
+        for (const entry of fs.readdirSync(folderPath, { withFileTypes: true })) {
+            if (entry.isDirectory()) continue;
+            const name = entry.name.toLowerCase();
+            if (name.includes('withings') || name.includes('weight') ||
+                name === 'bp.csv' || name === 'aggregates_steps.csv' ||
+                (name.includes('sleep') && name.endsWith('.csv')) ||
+                name.includes('body_composition')) return 'standard';
+            if (isActivityFile(name)) fallback = 'activity';
+            if (isCalorieFile(name)) fallback ??= 'calories';
         }
-        const files = fs.readdirSync(folderPath);
-        return files.some(
-            (f) =>
-                f.toLowerCase().includes('withings') ||
-                f.toLowerCase().includes('weight') ||
-                f.toLowerCase() === 'bp.csv' ||
-                f.toLowerCase() === 'aggregates_steps.csv' ||
-                (f.toLowerCase().includes('sleep') && f.toLowerCase().endsWith('.csv')) ||
-                f.toLowerCase().includes('body_composition')
-        );
+        return fallback;
     } catch {
-        return false;
+        return null;
     }
+}
+
+export function isWithingsFolder(folderPath: string): boolean {
+    return withingsFolderKind(folderPath) !== null;
 }

@@ -71,6 +71,8 @@ Google Fit imports combine partial daily summaries by date. The last valid step 
 
 Fitbit imports keep each sample on its local calendar day. Invalid dates and malformed timestamps are excluded from the date range and daily totals. Missing readings do not replace valid readings from the same day. When an array contains entries other than JSON objects, the importer warns once per affected file with the number skipped.
 
+Place a Withings activity CSV or daily calorie aggregate in `data/Activity/Withings` or one export folder directly inside it. Sync uses these standalone files when no other tracker export is active. Calorie-only records stay in the raw import and do not create daily step summaries.
+
 Apple Health imports count overlapping asleep intervals only once. Each interval adds any new minutes to the date it started in the export.
 
 ## Evals and smoke
