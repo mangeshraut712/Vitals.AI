@@ -182,3 +182,34 @@ it('retains a single file larger than the runtime argument limit', () => {
   expect(data.heartRates).toHaveLength(150_001);
   expect(data.heartRates.at(-1)?.bpm).toBe(56);
 });
+
+describe('Google Fit sleep duration', () => {
+  it('counts the same time whether exported as a block or 30-second intervals', () => {
+    const start = Date.UTC(2024, 0, 14);
+    const stamp = (i: number) => new Date(start + i * 30_000).toISOString();
+    write('sleep_segments.csv', [
+      'Start time,End time,Sleep stage,Duration (ms)',
+      ...Array.from({ length: 720 }, (_, i) => `${stamp(i)},${stamp(i + 1)},light,30000`),
+      '2024-01-15T00:00:00Z,2024-01-15T06:00:00Z,light,21600000',
+    ]);
+
+    const data = parseGoogleFitExport(dir);
+    expect(data.sleepRecords[0].durationMinutes).toBe(0.5);
+    const days = convertGoogleFitToActivity(data);
+    expect(days.map(day => day.sleepHours)).toEqual([6, 6]);
+  });
+
+  it('excludes awake intervals regardless of capitalization and ignores negative durations', () => {
+    write('sleep_segments.csv', [
+      'start_time,sleep_type,duration_minutes',
+      '2024-01-14T01:00:00Z,deep,60',
+      '2024-01-14T02:00:00Z,Awake,30',
+      '2024-01-14T02:30:00Z,rem,-10',
+      '2024-01-14T02:40:00Z,rem,1e308',
+      '2024-01-15T00:00:00Z, AWAKE ,30',
+    ]);
+
+    const days = convertGoogleFitToActivity(parseGoogleFitExport(dir));
+    expect(days.map(day => day.sleepHours)).toEqual([1, 0]);
+  });
+});
