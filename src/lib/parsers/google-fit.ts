@@ -78,9 +78,13 @@ export interface GoogleFitData {
 // ===== Helper Functions =====
 
 function parseNum(value: unknown): number | undefined {
-    if (value === undefined || value === null || value === '') return undefined;
-    const n = Number(value);
-    return isNaN(n) ? undefined : n;
+    // Preserve signed decimals and exponents without accepting JS radix prefixes.
+    if (typeof value !== 'number' &&
+        (typeof value !== 'string' || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim()))) {
+        return undefined;
+    }
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : undefined;
 }
 
 function extractDate(dateStr: string): string {
@@ -245,7 +249,9 @@ export function parseGoogleFitExport(folderPath: string): GoogleFitData {
 export function convertGoogleFitToActivity(googleFitData: GoogleFitData): ActivityData[] {
     const dataByDate = new Map<string, ActivityData>();
 
-    // Process daily summaries (primary source)
+    // Overlapping exports can split one day's metrics across several rows.
+    // Keep the minimum-rate field ahead of the average regardless of file order.
+    const daysWithMinimum = new Set<string>();
     for (const summary of googleFitData.dailySummaries) {
         if (!summary.date) continue;
 
@@ -256,8 +262,17 @@ export function convertGoogleFitToActivity(googleFitData: GoogleFitData): Activi
             sleepHours: 0,
         };
 
-        existing.steps = summary.steps;
-        existing.rhr = Math.round(summary.heartRateMin ?? summary.heartRateAvg ?? existing.rhr);
+        const { steps, heartRateMin, heartRateAvg } = summary;
+        if (steps !== undefined && Number.isSafeInteger(steps) && steps >= 0) {
+            existing.steps = steps;
+        }
+        if (heartRateMin !== undefined && Number.isFinite(heartRateMin) && Math.round(heartRateMin) > 0) {
+            existing.rhr = Math.round(heartRateMin);
+            daysWithMinimum.add(summary.date);
+        } else if (!daysWithMinimum.has(summary.date) && heartRateAvg !== undefined &&
+            Number.isFinite(heartRateAvg) && Math.round(heartRateAvg) > 0) {
+            existing.rhr = Math.round(heartRateAvg);
+        }
 
         dataByDate.set(summary.date, existing);
     }

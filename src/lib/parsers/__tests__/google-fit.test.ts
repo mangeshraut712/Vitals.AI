@@ -45,6 +45,53 @@ describe('parseGoogleFitExport', () => {
     expect(data.dateRange).toEqual({ start: '2024-01-14', end: '2024-01-15' });
   });
 
+  it('merges partial daily metrics across files without losing steps or the minimum heart rate', () => {
+    const header = 'Date,Step count,Min heart rate (bpm),Average heart rate (bpm)';
+    write('Fit/a/Daily activity metrics.csv', [
+      header,
+      '2024-01-14,8123,54.6,75',
+      '2024-01-15,,,71.4',
+    ]);
+    write('Fit/b/Daily activity metrics.csv', [
+      header,
+      '2024-01-14,,,74.2',
+      '2024-01-15,0,57.6,',
+    ]);
+
+    expect(convertGoogleFitToActivity(parseGoogleFitExport(dir))).toMatchObject([
+      { date: '2024-01-14', steps: 8123, rhr: 55 },
+      { date: '2024-01-15', steps: 0, rhr: 58 },
+    ]);
+  });
+
+  it('ignores malformed later fields but accepts a corrected total including zero', () => {
+    write('daily_summary.csv', [
+      'Date,Step count,Min heart rate (bpm),Average heart rate (bpm)',
+      '2024-01-14,100,55,',
+      '2024-01-14,120,,',
+      '2024-01-14,   ,false,',
+      '2024-01-15,30,,72',
+      '2024-01-15,0,,',
+      '2024-01-15,Infinity,,Infinity',
+      '2024-01-16,24,60,',
+      '2024-01-16,false,   ,',
+      '2024-01-17,+300,+65,',
+      '2024-01-17,-2,0.1,',
+      '2024-01-18,+3e2,5.5E1,',
+      '2024-01-18,0b11,0x40,',
+      '2024-01-19,150,,+7.2e1',
+      '2024-01-19,0o77,,0x30',
+    ]);
+    expect(convertGoogleFitToActivity(parseGoogleFitExport(dir))).toMatchObject([
+      { date: '2024-01-14', steps: 120, rhr: 55 },
+      { date: '2024-01-15', steps: 0, rhr: 72 },
+      { date: '2024-01-16', steps: 24, rhr: 60 },
+      { date: '2024-01-17', steps: 300, rhr: 65 },
+      { date: '2024-01-18', steps: 300, rhr: 55 },
+      { date: '2024-01-19', steps: 150, rhr: 72 },
+    ]);
+  });
+
   it('routes sleep, heart rate, SpO2 and activity session files', () => {
     write('Fit/sleep_segments.csv', [
       'Start time,End time,Sleep stage,Duration (ms)',
