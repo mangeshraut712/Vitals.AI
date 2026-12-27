@@ -61,7 +61,7 @@ cp .env.example .env.local   # add OPENROUTER_API_KEY for live model streaming
 npm run dev
 ```
 
-Fitbit, Google Fit and Samsung Health imports accept large sample files without manual splitting. The importer still reads each file into memory.
+Fitbit, Google Fit, Samsung Health and standalone activity CSV imports accept large sample files without manual splitting. The importer still reads each file into memory.
 
 Keep monthly Oura exports together in the same folder. Sync combines the files and skips JSON rows without a date in the expected format. Heart rate rows use `timestamp`. Other Oura records use `day`.
 
