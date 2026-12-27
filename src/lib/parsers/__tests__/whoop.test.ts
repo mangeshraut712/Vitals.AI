@@ -137,6 +137,38 @@ describe('parseWhoopFolder', () => {
     expect(workouts.map((entry) => entry.activityName)).toEqual(['Morning Lift', 'Evening Run']);
   });
 
+  it('combines split exports before sorting and computing the range', () => {
+    for (const [suffix, date, hour] of [
+      ['a.CSV', '2026-03-03', '18'],
+      ['b.csv', '2026-03-01', '07'],
+    ]) {
+      write('physiological_cycles_' + suffix, `Cycle start time,Recovery score %\n${date} 07:00:00,0`);
+      write('sleeps_' + suffix, `Sleep onset,Nap\n${date} 06:00:00,false`);
+      write('workouts_' + suffix, `Workout start time,Duration (min)\n2026-03-02 ${hour}:00:00,20`);
+      write('journal_' + suffix, `Cycle start time,Question text\n${date} 07:00:00,Travel?`);
+    }
+    write('physiological_cycles_z.csv', 'Cycle start time,Recovery score %\n');
+
+    const data = parseWhoopFolder(dir);
+    expect(data.cycles.map(c => c.recoveryScore)).toEqual([0, 0]);
+    expect(data.cycles.map(c => c.date)).toEqual(['2026-03-01', '2026-03-03']);
+    expect(data.sleeps.map(s => s.date)).toEqual(['2026-03-01', '2026-03-03']);
+    expect(data.workouts.map(w => w.workoutStart)).toEqual(['2026-03-02 07:00:00', '2026-03-02 18:00:00']);
+    expect(data.journalEntries.map(j => j.date)).toEqual(['2026-03-01', '2026-03-03']);
+    expect(data.dateRange).toEqual({ start: '2026-03-01', end: '2026-03-03' });
+  });
+
+  it('keeps distinct sessions and repeated rows within a file without counting overlapping exports twice', () => {
+    const header = 'Workout start time,Activity name';
+    const morning = '2026-03-02 07:00:00,Walk';
+    write('workouts_1.csv', [header, morning, morning, '2026-03-02 07:00:00,Run'].join('\n'));
+    write('workouts_2.csv', [header, morning, '2026-03-02 16:00:00,Swim'].join('\n'));
+    write('workouts_3.csv', [header, morning, morning].join('\n'));
+
+    const { workouts } = parseWhoopFolder(dir);
+    expect(workouts.map(w => w.activityName)).toEqual(['Walk', 'Walk', 'Run', 'Swim']);
+  });
+
   it('parses journal entries and spans the date range across files', () => {
     write(
       'journal_entries.csv',

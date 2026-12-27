@@ -233,6 +233,29 @@ function parseJournalEntries(rows: CsvRow[]): WhoopJournalEntry[] {
   });
 }
 
+// A later export can include earlier records. Keep the highest number of
+// occurrences of each complete parsed row in any one file. A timestamp alone
+// cannot distinguish separate sessions or journal questions.
+function combinePartitions<T>(parts: T[][]): T[] {
+  if (parts.length <= 1) return parts[0] ?? [];
+
+  const combined: T[] = [];
+  const retained = new Map<string, number>();
+  for (const part of parts) {
+    const occurrences = new Map<string, number>();
+    for (const record of part) {
+      const key = JSON.stringify(record);
+      const count = (occurrences.get(key) ?? 0) + 1;
+      occurrences.set(key, count);
+      if (count > (retained.get(key) ?? 0)) {
+        retained.set(key, count);
+        combined.push(record);
+      }
+    }
+  }
+  return combined;
+}
+
 // ===== Main Parser =====
 
 /**
@@ -258,7 +281,11 @@ export function parseWhoopFolder(folderPath: string): WhoopData {
   }
 
   // Parse each CSV file if it exists
-  const files = fs.readdirSync(folderPath);
+  const files = fs.readdirSync(folderPath).sort();
+  const cycles: WhoopCycle[][] = [];
+  const sleeps: WhoopSleep[][] = [];
+  const workouts: WhoopWorkout[][] = [];
+  const journalEntries: WhoopJournalEntry[][] = [];
 
   for (const file of files) {
     const filePath = path.join(folderPath, file);
@@ -271,22 +298,23 @@ export function parseWhoopFolder(folderPath: string): WhoopData {
       const fileName = file.toLowerCase();
 
       if (fileName.includes('physiological_cycles')) {
-        result.cycles = sortActivityByDate(parsePhysiologicalCycles(rows));
-        console.log(`[Whoop] Parsed ${result.cycles.length} physiological cycles`);
+        cycles.push(parsePhysiologicalCycles(rows));
       } else if (fileName.includes('sleeps')) {
-        result.sleeps = sortActivityByDate(parseSleeps(rows));
-        console.log(`[Whoop] Parsed ${result.sleeps.length} sleep records`);
+        sleeps.push(parseSleeps(rows));
       } else if (fileName.includes('workouts')) {
-        result.workouts = sortWorkoutsByStart(parseWorkouts(rows));
-        console.log(`[Whoop] Parsed ${result.workouts.length} workouts`);
+        workouts.push(parseWorkouts(rows));
       } else if (fileName.includes('journal')) {
-        result.journalEntries = parseJournalEntries(rows);
-        console.log(`[Whoop] Parsed ${result.journalEntries.length} journal entries`);
+        journalEntries.push(parseJournalEntries(rows));
       }
     } catch (error) {
       console.error(`[Whoop] Error parsing ${file}:`, error);
     }
   }
+
+  result.cycles = sortActivityByDate(combinePartitions(cycles));
+  result.sleeps = sortActivityByDate(combinePartitions(sleeps));
+  result.workouts = sortWorkoutsByStart(combinePartitions(workouts));
+  result.journalEntries = sortActivityByDate(combinePartitions(journalEntries));
 
   // Calculate date range
   const allDates = [
