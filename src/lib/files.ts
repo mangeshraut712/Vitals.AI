@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { isWhoopFolder } from './parsers/whoop';
-import { isWithingsFolder, withingsFolderKind } from './parsers/withings';
+import { withingsFolderKind } from './parsers/withings';
 import { isSamsungFolder } from './parsers/samsung-health';
 import { isGoogleFitFolder } from './parsers/google-fit';
 
@@ -172,7 +172,7 @@ function scanDirectory(
  * Detect which tracker has data in the Activity folder
  * Returns the first tracker folder that contains data
  */
-function detectActiveTracker(): { trackerType: TrackerType; path: string; files: DataFile[] } | null {
+function detectActiveTracker(): { file: DataFile; standalone: 'activity' | 'calories' | null } | null {
   let activityDirExists = false;
   try { activityDirExists = fs.existsSync(ACTIVITY_DIR); } catch { return null; }
   if (!activityDirExists) {
@@ -192,7 +192,7 @@ function detectActiveTracker(): { trackerType: TrackerType; path: string; files:
     // Check if this tracker folder has data
     let hasData = false;
     let dataPath = trackerPath;
-    let standalone = false;
+    let standalone: 'activity' | 'calories' | null = null;
 
     if (tracker.type === 'whoop') {
       // Whoop: look for subfolders with physiological_cycles.csv
@@ -285,7 +285,7 @@ function detectActiveTracker(): { trackerType: TrackerType; path: string; files:
       const partial = activity ?? calories;
       if (!hasData && partial) {
         hasData = true;
-        standalone = true;
+        standalone = activity ? 'activity' : 'calories';
         dataPath = partial;
       }
     } else if (tracker.type === 'samsung') {
@@ -327,7 +327,6 @@ function detectActiveTracker(): { trackerType: TrackerType; path: string; files:
     }
 
     if (hasData) {
-      const files: DataFile[] = [];
       let stats: fs.Stats;
       try {
         stats = fs.statSync(dataPath);
@@ -335,22 +334,16 @@ function detectActiveTracker(): { trackerType: TrackerType; path: string; files:
         return null;
       }
 
-      files.push({
+      const file: DataFile = {
         name: path.basename(dataPath),
         type: 'activity_folder',
         path: dataPath,
         extension: '',
-        size: undefined,
         lastModified: stats.mtime.toISOString(),
         isFolder: true,
         trackerType: tracker.type,
-      });
-
-      const result = {
-        trackerType: tracker.type,
-        path: dataPath,
-        files,
       };
+      const result = { file, standalone };
       if (!standalone) return result;
       // A standalone Withings file must not hide a previously active tracker.
       fallback = result;
@@ -387,6 +380,10 @@ export function getDataFiles(): DataFile[] {
     hasOrganizedStructure = false;
   }
 
+  const ROOT_DIR = process.cwd();
+  const ROOT_WITHINGS = path.join(ROOT_DIR, 'withings data');
+  const rootKind = withingsFolderKind(ROOT_WITHINGS);
+
   if (hasOrganizedStructure) {
     // Scan organized folders
 
@@ -400,8 +397,10 @@ export function getDataFiles(): DataFile[] {
 
     // Activity - detect which tracker has data
     const activeTracker = detectActiveTracker();
-    if (activeTracker) {
-      dataFiles.push(...activeTracker.files);
+    const preferRoot = activeTracker?.standalone &&
+      (rootKind === 'standard' || (rootKind === 'activity' && activeTracker.standalone === 'calories'));
+    if (activeTracker && !preferRoot) {
+      dataFiles.push(activeTracker.file);
     }
   } else {
     // Fallback: scan root /data folder with old logic for backward compatibility
@@ -411,13 +410,15 @@ export function getDataFiles(): DataFile[] {
   // ── Root-level extras: scan project root for 'withings data' folder and lab PDFs ──
   // This handles the case where the user places files directly in the project root
   // (common when data/ subdirectories are EPERM-blocked on macOS Downloads folder)
-  const ROOT_DIR = process.cwd();
-  const ROOT_WITHINGS = path.join(ROOT_DIR, 'withings data');
   const ROOT_LABTEST = path.join(ROOT_DIR, 'labtest.pdf');
 
   // Check for root-level Withings folder
   try {
-    if (fs.existsSync(ROOT_WITHINGS) && isWithingsFolder(ROOT_WITHINGS)) {
+    // Preserve existing root supplements, but never append a second activity
+    // source just because we can now identify a standalone Withings file.
+    const hasActivity = dataFiles.some(file =>
+      file.type === 'activity_folder' || (file.type === 'activity' && file.extension === '.csv'));
+    if (rootKind && (rootKind === 'standard' || !hasActivity)) {
       let stats: fs.Stats | null = null;
       try { stats = fs.statSync(ROOT_WITHINGS); } catch { /* ignore */ }
       dataFiles.push({
