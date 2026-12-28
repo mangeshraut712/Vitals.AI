@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { sortActivityByDate, sortWorkoutsByStart } from '../activity/activity-window';
+import { combinePartitions } from './combine-partitions';
 import { parseCsv, CsvRow } from './csv';
 
 /**
@@ -231,29 +232,6 @@ function parseJournalEntries(rows: CsvRow[]): WhoopJournalEntry[] {
       notes: row['Notes'] ? String(row['Notes']) : null,
     };
   });
-}
-
-// A later export can include earlier records. Keep the highest number of
-// occurrences of each complete parsed row in any one file. A timestamp alone
-// cannot distinguish separate sessions or journal questions.
-function combinePartitions<T>(parts: T[][]): T[] {
-  if (parts.length <= 1) return parts[0] ?? [];
-
-  const combined: T[] = [];
-  const retained = new Map<string, number>();
-  for (const part of parts) {
-    const occurrences = new Map<string, number>();
-    for (const record of part) {
-      const key = JSON.stringify(record);
-      const count = (occurrences.get(key) ?? 0) + 1;
-      occurrences.set(key, count);
-      if (count > (retained.get(key) ?? 0)) {
-        retained.set(key, count);
-        combined.push(record);
-      }
-    }
-  }
-  return combined;
 }
 
 // ===== Main Parser =====
