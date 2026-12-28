@@ -81,7 +81,7 @@ Place a Withings activity CSV or daily calorie aggregate in `data/Activity/Withi
 
 Place WHOOP CSVs directly in `data/Activity/Whoop` or in one export folder inside it. Sync prefers cycle or sleep exports and keeps the nested folder when both have equal priority. A workout or journal export takes priority over standalone Withings files but yields to a full tracker export.
 
-Apple Health imports count overlapping asleep intervals only once. Each interval adds any new minutes to the date it started in the export.
+Apple Health imports validate timestamps and numeric quantities before including readings in daily totals. They keep the local calendar date from the export and count overlapping asleep intervals only once. Each interval adds any new minutes to the date it started in the export.
 
 ## Evals and smoke
 
