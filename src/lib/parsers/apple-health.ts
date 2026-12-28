@@ -72,8 +72,9 @@ function extractDate(dateStr: unknown): string {
   return parseActivityInstant(value) === null ? '' : value.slice(0, 10);
 }
 
-function quantity(raw: string | undefined): number | undefined {
-  const text = raw?.trim();
+function quantity(raw: unknown): number | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const text = raw.trim();
   if (!text || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text)) return undefined;
   const value = Number(text);
   return Number.isFinite(value) ? value : undefined;
@@ -169,7 +170,7 @@ export function parseAppleHealthExport(folderPath: string): AppleHealthData {
 
       for (const workout of workoutArray) {
         const date = extractDate(workout['@_startDate']);
-        if (!date) continue;
+        if (!date || typeof workout?.['@_workoutActivityType'] !== 'string') continue;
 
         result.workouts.push({
           date,
@@ -240,7 +241,7 @@ function processRecord(
   const type = record['@_type'];
   const date = extractDate(record['@_startDate']);
 
-  if (!date || !type) return;
+  if (!date || typeof type !== 'string' || !type) return;
 
   const value = quantity(record['@_value']);
   if (type.startsWith('HKQuantityTypeIdentifier') && value === undefined) return;

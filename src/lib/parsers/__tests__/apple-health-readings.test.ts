@@ -28,3 +28,18 @@ it.each(['250steps', 'Infinity', '1e999', '1.2.3'])('ignores a malformed quantit
   const data = parse([steps('100.5'), steps(value), steps('2.5e1', '2024-02-29T10:00:00Z')]);
   expect(convertAppleHealthToActivity(data)[0].steps).toBe(126);
 });
+
+it('keeps later readings and workouts after a valueless XML attribute', () => {
+  const date = '2024-02-29T12:00:00Z';
+  const data = parse([
+    steps('100'),
+    `<Record type="HKQuantityTypeIdentifierStepCount" startDate="${date}" value />`,
+    `<Record type startDate="${date}" value="30" />`,
+    steps('50'),
+    `<Workout workoutActivityType startDate="${date}" duration="20" />`,
+    `<Workout workoutActivityType="HKWorkoutActivityTypeRunning" startDate="${date}" duration="15" totalEnergyBurned />`,
+  ]);
+  expect(convertAppleHealthToActivity(data)[0].steps).toBe(150);
+  expect(data.workouts).toMatchObject([{ activityType: 'Running', duration: 15, energyBurned: null }]);
+  expect(data.dateRange.end).toBe('2024-02-29');
+});
