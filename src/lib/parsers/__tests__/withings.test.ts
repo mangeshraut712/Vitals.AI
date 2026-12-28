@@ -55,6 +55,28 @@ describe('parseWithingsExport', () => {
     expect(data.activityRecords.map(row => row.steps)).toEqual([250, 300, 400]);
   });
 
+  it('selects the latest body composition when overlapping exports repeat a morning reading', async () => {
+    const morning = '2024-02-01 07:00:00,70';
+    write('weight-a.csv', ['Date,Weight (kg)', morning]);
+    write('weight-b.csv', ['Date,Weight (kg)', '2024-02-01 19:00:00,71', morning]);
+    const files = await import('@/lib/files');
+    vi.spyOn(files, 'getDataFiles').mockReturnValue([{
+      name: 'withings', type: 'activity_folder', path: dir, extension: '',
+      isFolder: true, trackerType: 'withings',
+    }]);
+    const { HealthDataStore } = await import('@/lib/store/health-data');
+    await HealthDataStore.loadAllData();
+    expect(await HealthDataStore.getBodyComp()).toMatchObject({
+      scanDate: '2024-02-01', totalMass: 156.5,
+    });
+  });
+
+  it('orders readings within a day by offset and fractional second', () => {
+    write('weight-a.csv', ['Date,Weight (kg)', '2024-02-01T09:00:00.050Z,70']);
+    write('weight-b.csv', ['Date,Weight (kg)', '2024-02-01T08:00:00.12-01:00,71']);
+    expect(parseWithingsExport(dir).bodyMeasurements.map(row => row.weight)).toEqual([71, 70]);
+  });
+
   it('reads weight, sleep and activity files', () => {
     write('weight.csv', ['Date,Weight (kg),Fat mass (kg),Bone mass (kg),Muscle mass (kg)', '2024-01-14 07:32:10,78.4,15.2,3.1,57.6']);
     write('sleep.csv', [

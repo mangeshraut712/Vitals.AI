@@ -3,6 +3,7 @@ import path from 'path';
 import type { ActivityData } from '@/lib/store/health-data';
 import { combinePartitions } from './combine-partitions';
 import { parseCsv, CsvRow } from './csv';
+import { parseActivityInstant } from '../activity/activity-window';
 
 /**
  * Withings Data Parser
@@ -247,7 +248,18 @@ export function parseWithingsExport(folderPath: string): WithingsData {
     // A reordered header should not make an overlapping export look different.
     const rowKey = (row: CsvRow) => JSON.stringify(row, Object.keys(row).sort());
     const byDate = (a: { date: string }, b: { date: string }) => a.date.localeCompare(b.date);
-    result.bodyMeasurements = parseBodyMeasurements(combinePartitions(bodyParts, rowKey)).sort(byDate);
+    // The store takes the first measurement on the latest day. Order ties
+    // before dropping timestamps, then use the stable day sort below.
+    const bodyRows = combinePartitions(bodyParts, rowKey)
+        .map(row => {
+            const timestamp = String(row['Date'] ?? row['date'] ?? '').trim().toUpperCase();
+            const instant = parseActivityInstant(timestamp) ?? -Infinity;
+            const fraction = Number(timestamp.match(/\.\d+/)?.[0] ?? 0);
+            return { row, instant, fraction };
+        })
+        .sort((a, b) => b.instant - a.instant || b.fraction - a.fraction)
+        .map(entry => entry.row);
+    result.bodyMeasurements = parseBodyMeasurements(bodyRows).sort(byDate);
     result.sleepRecords = parseSleepRecords(combinePartitions(sleepParts, rowKey)).sort(byDate);
     result.activityRecords = parseActivityRecords(combinePartitions(activityParts, rowKey));
 
