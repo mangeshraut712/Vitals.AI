@@ -62,6 +62,35 @@ describe('parseWithingsExport', () => {
     ]);
   });
 
+  it('rejects impossible days and malformed suffixes while retaining local timestamp dates', () => {
+    write('weight.csv', ['Date,Weight (kg)', '2023-02-29,75', '2024-02-29 08:00:00,74.5']);
+    write('sleep.csv', ['from,hr_min', '2024-04-31,57', '2024-02-29T23:59:59.123-08:00,54']);
+    write('activities.csv', ['Date,Steps', '2024-02-29T25:00,500', '2024-02-29oops,600', '2024-02-29T03:00+25:78,444']);
+    write('aggregates_steps.csv', ['date,value', '2024-02-29,350', '2024-02-290,999']);
+    write('aggregates_calories_earned.csv', ['date,value', '2024-02-30,800']);
+
+    const data = parseWithingsExport(dir);
+    expect(data.dateRange).toEqual({ start: '2024-02-29', end: '2024-02-29' });
+    expect(data.bodyMeasurements.map(row => row.weight)).toEqual([74.5]);
+    expect(data.sleepRecords.map(row => row.hrMin)).toEqual([54]);
+    expect(data.activityRecords.map(row => row.steps)).toEqual([350]);
+  });
+
+  it.each(['   ', '\t', 'true', 'FALSE', 'Infinity', '1e999', '0x40'])(
+    'does not overwrite a reading with %j',
+    value => {
+      write('aggregates_steps.csv', ['date,value', '2024-02-29,350', `2024-02-29,${value}`]);
+      expect(convertWithingsToActivity(parseWithingsExport(dir))[0].steps).toBe(350);
+    },
+  );
+
+  it('keeps decimal values, explicit zeros and the other fields of partial rows', () => {
+    write('activities.csv', ['Date,Steps,Distance (m)', '2024-01-01,  ,+1.25e2', '2024-01-02,0,1e999']);
+    write('aggregates_steps.csv', ['date,value', '2024-01-01,250', '2024-01-02,300']);
+    const rows = parseWithingsExport(dir).activityRecords;
+    expect(rows.map(row => [row.steps, row.distance])).toEqual([[250, 125], [0, undefined]]);
+  });
+
   it('keeps calorie aggregates when the export has no step aggregates', () => {
     write('aggregates_calories_earned.csv', ['date,value', '2024-01-16,350']);
 
