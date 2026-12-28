@@ -67,7 +67,7 @@ Withings sync combines weight, sleep and activity CSVs in the same export folder
 
 WHOOP sync combines split cycle, sleep, workout and journal CSVs in the same folder. Identical parsed records in overlapping files count only as often as they occur in a single file with the most copies. Records with different values stay separate, even if they share a start time.
 
-Keep monthly Oura exports together in the same folder. Sync combines the files and skips JSON rows without a date in the expected format. Heart rate rows use `timestamp`. Other Oura records use `day`.
+Keep monthly Oura exports together in the same folder. Sync combines the files and skips JSON rows without a date in the expected format. Heart rate rows use `timestamp`. Other Oura records use `day`. When sleep rows overlap, missing fields leave earlier readings intact. Daily sleep scores take precedence over session efficiency.
 
 Open http://localhost:3000 and `/tools/agent`. Put files under `/data` (Bloodwork, Body Scan, Activity) and click **Sync Data**.
 

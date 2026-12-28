@@ -50,15 +50,15 @@ interface OuraSleep {
   day: string;
   bedtime_start: string;
   bedtime_end: string;
-  total_sleep_duration: number; // seconds
+  total_sleep_duration?: number; // seconds
   deep_sleep_duration: number;
   light_sleep_duration: number;
   rem_sleep_duration: number;
   awake_time: number;
   efficiency?: number;
-  average_heart_rate: number;
-  lowest_heart_rate: number;
-  average_hrv: number;
+  average_heart_rate?: number;
+  lowest_heart_rate?: number;
+  average_hrv?: number;
 }
 
 // Oura API v2 daily activity format
@@ -91,7 +91,8 @@ export interface OuraData {
 // ===== Helper Functions =====
 
 function optionalCsvNumber(value: unknown): number | undefined {
-  if (value === undefined || value === null || value === '') return undefined;
+  if (typeof value !== 'number' && typeof value !== 'string') return undefined;
+  if (typeof value === 'string' && !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim())) return undefined;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : undefined;
 }
@@ -232,15 +233,15 @@ function parseOuraSleepCsv(rows: CsvRow[]): OuraSleep[] {
     day: String(row.date ?? row.day ?? ''),
     bedtime_start: String(row.bedtime_start ?? ''),
     bedtime_end: String(row.bedtime_end ?? ''),
-    total_sleep_duration: Number(row.total_sleep_duration ?? row.total ?? 0),
+    total_sleep_duration: optionalCsvNumber(row.total_sleep_duration ?? row.total),
     deep_sleep_duration: Number(row.deep_sleep_duration ?? row.deep ?? 0),
     light_sleep_duration: Number(row.light_sleep_duration ?? row.light ?? 0),
     rem_sleep_duration: Number(row.rem_sleep_duration ?? row.rem ?? 0),
     awake_time: Number(row.awake_time ?? row.awake ?? 0),
     efficiency: optionalCsvNumber(row.efficiency),
-    average_heart_rate: Number(row.average_heart_rate ?? row.hr_average ?? 0),
-    lowest_heart_rate: Number(row.lowest_heart_rate ?? row.hr_lowest ?? 0),
-    average_hrv: Number(row.average_hrv ?? row.hrv_average ?? row.rmssd ?? 0),
+    average_heart_rate: optionalCsvNumber(row.average_heart_rate ?? row.hr_average),
+    lowest_heart_rate: optionalCsvNumber(row.lowest_heart_rate ?? row.hr_lowest),
+    average_hrv: optionalCsvNumber(row.average_hrv ?? row.hrv_average ?? row.rmssd),
   }));
 }
 
@@ -313,9 +314,13 @@ export function convertOuraToActivity(ouraData: OuraData): ActivityData[] {
       steps: undefined,
     };
 
-    existing.hrv = Math.round(sleep.average_hrv || 0);
-    existing.rhr = Math.round(sleep.lowest_heart_rate || sleep.average_heart_rate || 0);
-    existing.sleepHours = Math.round((sleep.total_sleep_duration / 3600) * 10) / 10; // seconds to hours
+    // An overlapping export can supply only some measurements for this day.
+    const hrv = optionalCsvNumber(sleep.average_hrv);
+    const rhr = optionalCsvNumber(sleep.lowest_heart_rate) ?? optionalCsvNumber(sleep.average_heart_rate);
+    const seconds = optionalCsvNumber(sleep.total_sleep_duration);
+    if (hrv !== undefined) existing.hrv = Math.round(hrv);
+    if (rhr !== undefined) existing.rhr = Math.round(rhr);
+    if (seconds !== undefined) existing.sleepHours = Math.round(seconds / 360) / 10;
     const efficiency = optionalCsvNumber(sleep.efficiency);
     if (efficiency !== undefined) {
       existing.sleepScore = Math.round(efficiency);

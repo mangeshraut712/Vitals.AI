@@ -128,3 +128,46 @@ describe('parseOuraExport', () => {
     expect(convertOuraToActivity(data)[0]).toMatchObject({ sleepHours: 8, hrv: 45, rhr: 55 });
   });
 });
+
+describe('partial Oura sleep readings', () => {
+  it.each(['json', 'csv'])('keeps measurements when a later %s row only supplies efficiency', format => {
+    const folder = exportFolder();
+    const day = '2024-02-29';
+    const content = format === 'json'
+      ? JSON.stringify([
+          { day, total_sleep_duration: 25200, average_hrv: 55, lowest_heart_rate: 51 },
+          { day, efficiency: 96, average_hrv: null, lowest_heart_rate: false },
+        ])
+      : ['day,total,rmssd,hr_lowest,efficiency', day + ',25200,55,51,', day + ',,  ,false,96'].join('\n');
+    writeFileSync(path.join(folder, 'sleep.' + format), content);
+    expect(convertOuraToActivity(parseOuraExport(folder))).toMatchObject([
+      { date: day, sleepHours: 7, hrv: 55, rhr: 51, sleepScore: 96 },
+    ]);
+  });
+
+  it('uses the average only when the lowest heart rate is missing', () => {
+    const folder = exportFolder();
+    writeFileSync(path.join(folder, 'sleep.csv'), [
+      'day,lowest_heart_rate,average_heart_rate',
+      '2024-02-27,51,60',
+      '2024-02-27,0,',
+      '2024-02-28,0,61',
+      '2024-02-29,,62',
+    ].join('\n'));
+    const rows = convertOuraToActivity(parseOuraExport(folder));
+    expect(rows.map(row => row.rhr)).toEqual([0, 0, 62]);
+  });
+
+  it('updates only supplied fields and respects measured zeros and the daily score', () => {
+    const folder = exportFolder();
+    writeFileSync(path.join(folder, 'sleep.csv'), [
+      'date,total,rmssd,hr_average,efficiency',
+      '2024-02-29,25200,55,63,96',
+      '2024-02-29,0,0,,90',
+    ].join('\n'));
+    writeFileSync(path.join(folder, 'daily_sleep.csv'), 'day,score\n2024-02-29,0');
+    expect(convertOuraToActivity(parseOuraExport(folder))[0]).toMatchObject({
+      sleepHours: 0, hrv: 0, rhr: 63, sleepScore: 0,
+    });
+  });
+});
