@@ -26,6 +26,35 @@ describe('parseWithingsExport', () => {
     expect(parseWithingsExport(path.join(dir, 'missing')).bodyMeasurements).toEqual([]);
   });
 
+  it('keeps weight, sleep and activity records from every file in date order', () => {
+    for (const [part, date, steps] of [['a', '2024-02-01', 0], ['b', '2024-01-31', 450]] as const) {
+      write(`weight-${part}.csv`, ['Date,Weight (kg)', `${date} 07:00:00,70`]);
+      write(`sleep-${part}.csv`, ['from,hr_min', `${date}T23:00:00Z,55`]);
+      write(`activity-${part}.csv`, ['Date,Steps', `${date},${steps}`]);
+    }
+    write('activity-empty.csv', ['Date,Steps']);
+    write('aggregates_steps.csv', ['date,value', '2024-02-01,999']);
+
+    const data = parseWithingsExport(dir);
+    for (const records of [data.bodyMeasurements, data.sleepRecords, data.activityRecords]) {
+      expect(records.map(row => row.date)).toEqual(['2024-01-31', '2024-02-01']);
+    }
+    expect(data.dateRange).toEqual({ start: '2024-01-31', end: '2024-02-01' });
+    expect(convertWithingsToActivity(data).map(row => row.steps)).toEqual([450, 0]);
+  });
+
+  it('removes overlapping copies without losing repeats or distinct readings on one day', () => {
+    const first = '2024-02-01 07:00:00,70';
+    write('weight-a.csv', ['Date,Weight (kg)', first, first]);
+    write('weight-b.csv', ['Date,Weight (kg)', first, '2024-02-01 19:00:00,70']);
+    write('activity-a.csv', ['Date,Steps', '2024-02-01,250', '2024-02-02,300']);
+    write('activity-b.csv', ['Steps,Date', '300,2024-02-02', '400,2024-02-03']);
+
+    const data = parseWithingsExport(dir);
+    expect(data.bodyMeasurements).toHaveLength(3);
+    expect(data.activityRecords.map(row => row.steps)).toEqual([250, 300, 400]);
+  });
+
   it('reads weight, sleep and activity files', () => {
     write('weight.csv', ['Date,Weight (kg),Fat mass (kg),Bone mass (kg),Muscle mass (kg)', '2024-01-14 07:32:10,78.4,15.2,3.1,57.6']);
     write('sleep.csv', [

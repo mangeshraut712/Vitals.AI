@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import type { ActivityData } from '@/lib/store/health-data';
+import { combinePartitions } from './combine-partitions';
 import { parseCsv, CsvRow } from './csv';
 
 /**
@@ -195,7 +196,11 @@ export function parseWithingsExport(folderPath: string): WithingsData {
     }
 
     let files: string[] = [];
-    try { files = fs.readdirSync(folderPath); } catch { return result; }
+    try { files = fs.readdirSync(folderPath).sort(); } catch { return result; }
+
+    const bodyParts: CsvRow[][] = [];
+    const sleepParts: CsvRow[][] = [];
+    const activityParts: CsvRow[][] = [];
 
     // Track steps by date from aggregates_steps.csv
     const stepsByDate = new Map<string, number>();
@@ -211,14 +216,11 @@ export function parseWithingsExport(folderPath: string): WithingsData {
             const rows = parseCsv(filePath);
 
             if (lowerFile.includes('weight') || (lowerFile.includes('body') && !lowerFile.includes('blood'))) {
-                result.bodyMeasurements = parseBodyMeasurements(rows);
-                console.log(`[Withings] Parsed ${result.bodyMeasurements.length} body measurements`);
+                bodyParts.push(rows);
             } else if (lowerFile.includes('sleep') && !lowerFile.startsWith('raw_')) {
-                result.sleepRecords = parseSleepRecords(rows);
-                console.log(`[Withings] Parsed ${result.sleepRecords.length} sleep records`);
+                sleepParts.push(rows);
             } else if (isActivityFile(lowerFile)) {
-                result.activityRecords = parseActivityRecords(rows);
-                console.log(`[Withings] Parsed ${result.activityRecords.length} activity records`);
+                activityParts.push(rows);
             } else if (lowerFile === 'aggregates_steps.csv') {
                 // Format: date,value
                 for (const row of rows) {
@@ -241,6 +243,14 @@ export function parseWithingsExport(folderPath: string): WithingsData {
         }
     }
 
+    // Compare the original timestamped rows before converting them to days.
+    // A reordered header should not make an overlapping export look different.
+    const rowKey = (row: CsvRow) => JSON.stringify(row, Object.keys(row).sort());
+    const byDate = (a: { date: string }, b: { date: string }) => a.date.localeCompare(b.date);
+    result.bodyMeasurements = parseBodyMeasurements(combinePartitions(bodyParts, rowKey)).sort(byDate);
+    result.sleepRecords = parseSleepRecords(combinePartitions(sleepParts, rowKey)).sort(byDate);
+    result.activityRecords = parseActivityRecords(combinePartitions(activityParts, rowKey));
+
     // Merge steps/calories into activity records
     if (stepsByDate.size > 0 || caloriesByDate.size > 0) {
         const dateSet = new Set([...stepsByDate.keys(), ...caloriesByDate.keys()]);
@@ -260,8 +270,8 @@ export function parseWithingsExport(folderPath: string): WithingsData {
                 }
             }
         }
-        result.activityRecords.sort((a, b) => a.date.localeCompare(b.date));
     }
+    result.activityRecords.sort(byDate);
 
     // Calculate date range
     const allDates = [
