@@ -61,7 +61,7 @@ cp .env.example .env.local   # add OPENROUTER_API_KEY for live model streaming
 npm run dev
 ```
 
-Fitbit, Google Fit, Samsung Health and standalone activity CSV imports accept large sample files without manual splitting. The importer still reads each file into memory.
+Fitbit, Google Fit, Samsung Health and standalone activity CSV imports accept large sample files without manual splitting. The importer still reads each file into memory. For Samsung Health, the last valid daily step total wins. An empty or malformed cell leaves the previous count intact, and a recorded zero replaces it.
 
 Withings sync combines weight, sleep and activity CSVs in the same export folder. Rows that overlap across files are kept up to the highest repeat count in any single file. Separate timestamps remain distinct even on the same day.
 
