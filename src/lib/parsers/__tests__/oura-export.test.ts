@@ -145,6 +145,19 @@ describe('partial Oura sleep readings', () => {
     ]);
   });
 
+  it('uses the average only when the lowest heart rate is missing', () => {
+    const folder = exportFolder();
+    writeFileSync(path.join(folder, 'sleep.csv'), [
+      'day,lowest_heart_rate,average_heart_rate',
+      '2024-02-27,51,60',
+      '2024-02-27,0,',
+      '2024-02-28,0,61',
+      '2024-02-29,,62',
+    ].join('\n'));
+    const rows = convertOuraToActivity(parseOuraExport(folder));
+    expect(rows.map(row => row.rhr)).toEqual([0, 0, 62]);
+  });
+
   it('updates only supplied fields and respects measured zeros and the daily score', () => {
     const folder = exportFolder();
     writeFileSync(path.join(folder, 'sleep.csv'), [

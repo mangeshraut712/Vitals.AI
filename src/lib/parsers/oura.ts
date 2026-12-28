@@ -316,7 +316,7 @@ export function convertOuraToActivity(ouraData: OuraData): ActivityData[] {
 
     // An overlapping export can supply only some measurements for this day.
     const hrv = optionalCsvNumber(sleep.average_hrv);
-    const rhr = optionalCsvNumber(sleep.lowest_heart_rate) || optionalCsvNumber(sleep.average_heart_rate);
+    const rhr = optionalCsvNumber(sleep.lowest_heart_rate) ?? optionalCsvNumber(sleep.average_heart_rate);
     const seconds = optionalCsvNumber(sleep.total_sleep_duration);
     if (hrv !== undefined) existing.hrv = Math.round(hrv);
     if (rhr !== undefined) existing.rhr = Math.round(rhr);
