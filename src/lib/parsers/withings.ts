@@ -92,14 +92,18 @@ export interface WithingsData {
 // ===== Helper Functions =====
 
 function parseNum(value: unknown): number | undefined {
-    if (value === undefined || value === null || value === '') return undefined;
-    const n = Number(value);
-    return isNaN(n) ? undefined : n;
+    if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+    if (typeof value !== 'string') return undefined;
+    const text = value.trim();
+    if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text)) return undefined;
+    const n = Number(text);
+    return Number.isFinite(n) ? n : undefined;
 }
 
 function extractDate(dateStr: string): string {
-    const match = String(dateStr).match(/^(\d{4}-\d{2}-\d{2})/);
-    return match ? match[1] : '';
+    const value = dateStr.trim().toUpperCase();
+    // Validate the complete timestamp but keep the day recorded by the device.
+    return parseActivityInstant(value) === null ? '' : value.slice(0, 10);
 }
 
 // ===== CSV Parsers =====

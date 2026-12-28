@@ -75,6 +75,8 @@ Google Fit imports combine partial daily summaries by date. The last valid step 
 
 Fitbit imports keep each sample on its local calendar day. Invalid dates and malformed timestamps are excluded from the date range and daily totals. Missing readings do not replace valid readings from the same day. When an array contains entries other than JSON objects, the importer warns once per affected file with the number skipped.
 
+Withings imports use the local calendar day from a valid date or timestamp. Whitespace, booleans and non-finite values count as missing readings. A recorded zero is preserved.
+
 Place a Withings activity CSV or daily calorie aggregate in `data/Activity/Withings` or one export folder directly inside it. Sync also checks the project’s root-level `withings data` folder. It uses standalone files only when no other tracker export is active and prefers activity files over calorie-only exports. Calorie-only records stay in the raw import and do not create daily step summaries.
 
 Place WHOOP CSVs directly in `data/Activity/Whoop` or in one export folder inside it. Sync prefers cycle or sleep exports and keeps the nested folder when both have equal priority. A workout or journal export takes priority over standalone Withings files but yields to a full tracker export.
