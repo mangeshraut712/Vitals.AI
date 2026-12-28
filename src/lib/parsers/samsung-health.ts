@@ -176,10 +176,17 @@ function parseStressRecords(rows: CsvRow[]): SamsungStressRecord[] {
     })).filter((r) => r.date);
 }
 
+function stepCount(value: unknown): number | undefined {
+    if (typeof value === 'string' && !/^\+?\d+(?:\.0+)?$/.test(value.trim())) return undefined;
+    if (typeof value !== 'number' && typeof value !== 'string') return undefined;
+    const count = Number(value);
+    return Number.isSafeInteger(count) && count >= 0 ? count : undefined;
+}
+
 function parseActivityRecords(rows: CsvRow[]): SamsungActivityRecord[] {
     return rows.map((row) => ({
         date: extractDate(String(row['date'] ?? row['start_time'] ?? '')),
-        steps: parseNum(row['count'] ?? row['steps']),
+        steps: stepCount(row['count'] ?? row['steps']),
         distance: parseNum(row['distance'] ?? row['distance_meters']),
         calories: parseNum(row['calorie'] ?? row['calories']),
         activeTime: parseNum(row['active_time'] ?? row['duration']),
@@ -359,7 +366,7 @@ export function convertSamsungToActivity(samsungData: SamsungData): ActivityData
             sleepHours: 0,
         };
 
-        existing.steps = activity.steps;
+        if (activity.steps !== undefined) existing.steps = activity.steps;
         dataByDate.set(activity.date, existing);
     }
 

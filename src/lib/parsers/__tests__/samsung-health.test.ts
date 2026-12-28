@@ -150,3 +150,20 @@ it('retains a single file larger than the runtime argument limit', () => {
     { date: '2024-01-15', rhr: 64 },
   ]);
 });
+
+describe('Samsung daily step updates', () => {
+  it.each(['', '  ', 'true', 'FALSE', 'Infinity', '1e999', '0x10', '-1', '3.5'])(
+    'keeps steps when a later distance row has an invalid count %j',
+    count => {
+      write('pedometer.csv', ['date,count,distance', '2024-02-29,1234,700', '2024-02-29,' + count + ',800']);
+      const data = parseSamsungExport(dir);
+      expect(data.activityRecords[1]).toMatchObject({ distance: 800, steps: undefined });
+      expect(convertSamsungToActivity(data)[0].steps).toBe(1234);
+    },
+  );
+
+  it('keeps a recorded zero and lets a later valid total replace the previous one', () => {
+    write('activity.csv', ['date,steps', '2024-02-28,20', '2024-02-28,0', '2024-02-29,5', '2024-02-29,100']);
+    expect(convertSamsungToActivity(parseSamsungExport(dir)).map(row => row.steps)).toEqual([0, 100]);
+  });
+});
