@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { parseActivityInstant } from '../activity/activity-window';
 import { XMLParser } from 'fast-xml-parser';
 import type { ActivityData } from '@/lib/store/health-data';
 
@@ -65,9 +66,17 @@ interface ParsedAppleWorkout {
 
 function extractDate(dateStr: unknown): string {
   if (typeof dateStr !== 'string') return '';
-  // Apple Health dates are in format: "2024-01-15 08:30:00 -0800"
-  const match = dateStr.match(/^(\d{4}-\d{2}-\d{2})/);
-  return match ? match[1] : '';
+  // Apple separates the UTC offset with a space. Validate the full instant
+  // while keeping the local date written in the export.
+  const value = dateStr.trim().toUpperCase().replace(/ ([+-]\d{2}:?\d{2})$/, '$1');
+  return parseActivityInstant(value) === null ? '' : value.slice(0, 10);
+}
+
+function quantity(raw: string | undefined): number | undefined {
+  const text = raw?.trim();
+  if (!text || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text)) return undefined;
+  const value = Number(text);
+  return Number.isFinite(value) ? value : undefined;
 }
 
 function parseAppleActivityType(type: string): string {
@@ -165,10 +174,8 @@ export function parseAppleHealthExport(folderPath: string): AppleHealthData {
         result.workouts.push({
           date,
           activityType: parseAppleActivityType(workout['@_workoutActivityType']),
-          duration: parseFloat(workout['@_duration']) || 0,
-          energyBurned: workout['@_totalEnergyBurned']
-            ? parseFloat(workout['@_totalEnergyBurned'])
-            : null,
+          duration: quantity(workout['@_duration']) ?? 0,
+          energyBurned: quantity(workout['@_totalEnergyBurned']) ?? null,
           startDate: workout['@_startDate'],
           endDate: workout['@_endDate'],
         });
@@ -235,6 +242,10 @@ function processRecord(
 
   if (!date || !type) return;
 
+  const value = quantity(record['@_value']);
+  if (type.startsWith('HKQuantityTypeIdentifier') && value === undefined) return;
+  if (type === 'HKCategoryTypeIdentifierSleepAnalysis' && !extractDate(record['@_endDate'])) return;
+
   // Get or create daily record
   if (!dailyData.has(date)) {
     dailyData.set(date, {
@@ -248,17 +259,16 @@ function processRecord(
   }
 
   const daily = dailyData.get(date)!;
-  const value = record['@_value'] ? parseFloat(record['@_value']) : 0;
 
   switch (type) {
     case 'HKQuantityTypeIdentifierHeartRateVariabilitySDNN':
-      if (value > 0) {
+      if (value !== undefined && value > 0) {
         daily.hrvValues.push(value);
       }
       break;
 
     case 'HKQuantityTypeIdentifierRestingHeartRate':
-      if (value > 0) {
+      if (value !== undefined && value > 0) {
         daily.rhrValues.push(value);
       }
       break;
@@ -276,13 +286,13 @@ function processRecord(
       break;
 
     case 'HKQuantityTypeIdentifierStepCount':
-      if (value > 0) {
+      if (value !== undefined && value > 0) {
         daily.steps += value;
       }
       break;
 
     case 'HKQuantityTypeIdentifierActiveEnergyBurned':
-      if (value > 0) {
+      if (value !== undefined && value > 0) {
         daily.activeCalories += value;
       }
       break;
